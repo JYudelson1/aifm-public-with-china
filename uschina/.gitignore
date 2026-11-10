@@ -1,0 +1,5 @@
+__pycache__/
+*.log
+results_*.json
+nk_*.json
+mc3_test.json

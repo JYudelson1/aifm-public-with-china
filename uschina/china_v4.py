@@ -1,0 +1,196 @@
+"""v4 simulator: mainline-world levers.
+
+Same AIFM core and channels as china_inputs.simulate2 (gap-share distillation, Plan-A algorithm siphon,
+stolen weights), plus:
+
+  deploy_cap      : nothing above this US milestone is ever publicly deployed (API-distillation teacher capped)
+  harden          : security hardening as a SCHEDULE, h(t) = clip((t - start)/ramp, 0, 1):
+                      f(t)      = f0 - h * (f0 - max(f_floor, f0*(1-e)))   fractional algo leak with an un-closable floor
+                      lag(t)    = algo_lag + h * lag_add                    stolen algorithms take longer to use
+                      S(t)     *= (1 - h*(1-q)) * (1 - 0.25*log10(1/(1 - h*c)))   counter-distillation: quality q, volume c
+                      US inputs *= (1 - h*cost)                             security costs US productivity
+  pauses          : list of pauses. Each: trigger (year | milestone), kind (training|full), overhang,
+                    and EITHER dur (fixed) OR until_lead=M months with max_dur (lead-conditional: stay paused
+                    while the US lead over China's held capability exceeds M months of US active time).
+"""
+from __future__ import annotations
+import numpy as np
+from race import scaled, apply_rd_cap, Hist, SHORT, LN10, progress_rate_at_time
+from china_inputs import lead_months, _cross   # noqa: F401  (re-exported)
+
+
+def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
+              cn_comp=0.15, cn_comp_growth=-0.07, cn_lab=0.5, cn_lag0=0.58,
+              algo_frac=0.0, algo_boost=True, algo_lag=0.0,
+              S0=0.5, cap_gap_G=np.inf, counter_c=0.0, deploy_lag=0.25, access_lag=0.0, deploy_cap=None,
+              distill_from_stolen=True, thefts=(), helper=True,
+              harden=None, pauses=(), rd_cap=None,
+              stop_after_asi=1.0,     # stop once BOTH sides exceed ASI + this many OOM
+              cn_surge=0.0,           # extra China compute growth (OOM/yr) accrued while the US is paused (China reacts)
+              cn_erosion=0.0, cn_erosion_start=2028.0,   # extra China compute-share growth (OOM/yr) from a date (export controls erode)
+              distill_mode=None, distill_oom=None, teacher=None, pause=None,   # accepted for compatibility, ignored
+              **_ignored):
+    P = ref['prepared_params']; RS_0 = ref['RS_0']
+    times, prog, RSr = ref['times'], ref['progress'], ref['RS']
+    ms_raw = {k: v['e'] - ref['rebase_offset'] for k, v in ref['milestones'].items()}
+    ref_at = lambda t: (float(np.interp(t, times, prog)), float(np.exp(np.interp(t, times, np.log(RSr)))))
+    cap_E = ms_raw.get(deploy_cap, np.inf) if deploy_cap else np.inf
+    if pause is not None and not pauses:
+        pauses = (pause,)
+    pauses = [dict(p) for p in pauses]
+    for p in pauses:
+        p.update(start=None, end=None)
+
+    us_base = data if rd_cap is None else apply_rd_cap(data, **rd_cap)
+    _cache = {}
+    def us_data(cost):
+        k = round(cost, 3)
+        if k not in _cache:
+            _cache[k] = scaled(us_base, comp=1 - k, lab=1 - k) if k > 0 else us_base
+        return _cache[k]
+    _cn_cache = {}
+    def cn_data_for(b):
+        k = round(b, 2)
+        if k not in _cn_cache:
+            base = scaled(data, comp=cn_comp * 10 ** k, lab=cn_lab, comp_growth=cn_comp_growth, t0=t0)
+            if cn_erosion:
+                tt = base.time
+                fac = 10 ** (cn_erosion * np.clip(tt - cn_erosion_start, 0, None))
+                from progress_model import TimeSeriesData
+                base = TimeSeriesData(tt, base.L_HUMAN, base.inference_H100e * fac, base.experiment_H100e * fac, base.training_H100e * fac)
+            _cn_cache[k] = base
+        return _cn_cache[k]
+    cn_boost = 0.0
+
+    hz = harden or {}
+    def h_of(t):
+        if not hz:
+            return 0.0
+        r = hz.get('ramp', 0.0)
+        return float(np.clip((t - hz['start']) / r, 0.0, 1.0)) if r > 0 else float(t >= hz['start'])
+    f_hard = max(hz.get('f_floor', 0.0), algo_frac * (1 - hz.get('e', 0.0))) if hz else algo_frac
+    f_hard = min(f_hard, algo_frac)
+
+    E_us, RS_us = ref_at(t0)
+    E_cn, RS_cn = ref_at(t0 - cn_lag0)
+    RS_us0 = RS_us
+    H_us, H_re, H_rs = Hist(), Hist(), Hist()
+    act_hist = []
+    for tt in np.arange(t0 - 3, t0, 0.01):
+        e, rs = ref_at(tt); H_us.add(tt, e); H_rs.add(tt, rs); H_re.add(tt, float(np.interp(tt, times, ref['RE'])))
+        act_hist.append(tt)
+    act = act_hist[-1]
+    E_stolen = -np.inf; pending = list(thefts); theft_log = []
+    t = t0; tau = t0
+    keys = ('t', 'E_us', 'E_cn', 'E_held', 'RS_us', 'RS_cn', 'paused', 'f', 'S')
+    out = {k: [] for k in keys}
+
+    def S_now(t, gap):
+        h = h_of(t)
+        q = 1 - h * (1 - hz.get('q', 1.0)) if hz else 1.0
+        c = h * hz.get('c', 0.0) if hz else 0.0
+        c_tot = 1 - (1 - c) * (1 - counter_c)
+        data_fac = max(0.0, 1 - 0.25 * np.log10(1 / max(1e-9, 1 - c_tot)))
+        return S0 * q * data_fac / (1 + gap / cap_gap_G)
+
+    def held(E_own, t, E_t):
+        gap = max(0.0, E_t - E_own) if np.isfinite(E_t) else 0.0
+        S = S_now(t, gap) if gap > 0 else 0.0
+        return max(E_own + S * gap, E_stolen), S
+
+    def us_trig(trig):
+        return t >= trig if isinstance(trig, (int, float)) else E_us >= ms_raw.get(trig, np.inf)
+
+    def teacher_at(tt):
+        return min(H_us.at(tt - deploy_lag - access_lag), cap_E)
+
+    E_held_now = held(E_cn, t, teacher_at(t))[0]
+    k_step = 0
+    while t < t_end - 1e-9:
+        step = min(dt, t_end - t)
+        h = h_of(t)
+        # ---- pauses
+        paused = False; kind_full = False; frozen_inputs = False; ofrac = 1.0
+        for p in pauses:
+            if p['start'] is None and p['end'] is None and us_trig(p['trigger']):
+                p['start'] = t
+            if p['start'] is not None and p['end'] is None:
+                el = t - p['start']
+                if 'until_lead' in p:
+                    if el >= p.get('max_dur', 99):
+                        p['end'] = t
+                    elif k_step % 5 == 0:
+                        Eh = np.asarray(H_us.v); j = int(np.searchsorted(Eh, E_held_now))
+                        lead = (act - act_hist[j]) * 12 if j < len(Eh) else -1.0
+                        if lead <= p['until_lead']:
+                            p['end'] = t
+                elif el >= p['dur']:
+                    p['end'] = t
+                if p['end'] is None:
+                    paused = True
+                    kind_full |= p.get('kind', 'training') == 'full'
+                    frozen_inputs |= not p.get('overhang', True)
+                    ofrac = min(ofrac, float(p.get('overhang_frac', 1.0 if p.get('overhang', True) else 0.0)))
+        # ---- US
+        cost = h * hz.get('cost', 0.0) if hz else 0.0
+        d_logE, dRS = progress_rate_at_time(tau, [E_us, RS_us], us_data(cost), P, RS_0=RS_0)
+        if paused:
+            d_logE = 0.0
+            if kind_full:
+                dRS = 0.0
+        if paused:
+            tau += step * (0.0 if frozen_inputs else ofrac)   # partial overhang: buildout continues at this fraction
+            cn_boost += cn_surge * step
+        else:
+            tau += step
+        cn_data = cn_data_for(cn_boost)
+        E_us_n = E_us + np.log10(1.0 + d_logE * LN10 * step)
+        RS_us_n = max(RS_us + dRS * step, 1e-30)
+        re_us = dRS
+        # ---- weights theft
+        still = []
+        for trig in pending:
+            if us_trig(trig):
+                E_stolen = max(E_stolen, E_us); theft_log.append((t, E_us))
+            else:
+                still.append(trig)
+        pending = still
+        # ---- China
+        f_t = algo_frac - h * (algo_frac - f_hard)
+        lag_t = algo_lag + h * hz.get('lag_add', 0.0) if hz else algo_lag
+        rs_l = H_rs.at(t - lag_t) if lag_t else RS_us
+        re_l = H_re.at(t - lag_t) if lag_t else re_us
+        stolen = f_t * re_l / rs_l if (f_t > 0 and rs_l > 0) else 0.0
+        boost = (rs_l / RS_us0) ** f_t if (f_t > 0 and algo_boost) else 1.0
+        E_helper = E_held_now if helper else E_cn
+        _, dRS_c = progress_rate_at_time(t, [E_helper, RS_cn], cn_data, P, RS_0=RS_0, boost=boost, stolen_rs_growth_rate=stolen)
+        d_logE_c, _ = progress_rate_at_time(t, [E_cn, RS_cn], cn_data, P, RS_0=RS_0)
+        E_cn_n = E_cn + np.log10(1.0 + d_logE_c * LN10 * step)
+        RS_cn_n = max(RS_cn + dRS_c * step, 1e-30)
+
+        E_us, RS_us, E_cn, RS_cn = E_us_n, RS_us_n, E_cn_n, RS_cn_n
+        t += step; k_step += 1
+        if not paused:
+            act += step
+        H_us.add(t, E_us); H_re.add(t, re_us); H_rs.add(t, RS_us); act_hist.append(act)
+        E_t = teacher_at(t)
+        if distill_from_stolen:
+            E_t = max(E_t, E_stolen)
+        E_held_now, S_cur = held(E_cn, t, E_t)
+        for k, v in zip(keys, (t, E_us, E_cn, E_held_now, RS_us, RS_cn, paused, f_t, S_cur)):
+            out[k].append(v)
+        if E_us > ms_raw.get('ASI', np.inf) + stop_after_asi and E_held_now > ms_raw.get('ASI', np.inf) + stop_after_asi:
+            break
+
+    o = {k: np.asarray(v) for k, v in out.items()}
+    o['n_pre'] = len(H_us.t) - len(out['t'])
+    o['hist_t'] = np.asarray(H_us.t); o['hist_E'] = np.asarray(H_us.v)
+    o['ms_raw'] = ms_raw; o['thefts'] = theft_log; o['anchor'] = ref['anchor_progress_rate']
+    o['pauses'] = [(p['start'], (p['end'] if p['end'] is not None else (t if p['start'] is not None else None))) for p in pauses]
+    o['pause_start'] = pauses[0]['start'] if pauses else None
+    o['milestones'] = {}
+    for name in ('AC', 'SAR-level-experiment-selection-skill', 'TED-AI', 'ASI'):
+        lv = ms_raw.get(name, np.inf)
+        o['milestones'][SHORT[name]] = dict(us=_cross(o['t'], o['E_us'], lv), cn_own=_cross(o['t'], o['E_cn'], lv),
+                                           cn_held=_cross(o['t'], o['E_held'], lv))
+    return o

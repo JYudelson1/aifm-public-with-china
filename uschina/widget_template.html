@@ -1,0 +1,359 @@
+<title>US–China AI Lead Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column — controls (wrapping pill groups), readout strip, two stacked charts, method notes. */
+:root {
+  --bg: #fcfcfb; --panel: #f3f3f0; --fg: #16181d; --fg2: #52514e; --fg3: #807f79; --rule: #e1e0db;
+  --us: #2a78d6; --cn: #eb6834; --pause: rgba(42,120,214,0.10); --ahead: rgba(235,104,52,0.08);
+  --accent: #2a78d6; --good: #1f7a4a; --warn: #a15c00; --band: rgba(42,120,214,0.16); --path: rgba(42,120,214,0.35);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #17181a; --panel: #212226; --fg: #eeede9; --fg2: #c3c2b7; --fg3: #8f8e88; --rule: #34353a;
+  --us: #3987e5; --cn: #d95926; --pause: rgba(57,135,229,0.16); --ahead: rgba(217,89,38,0.12);
+  --accent: #3987e5; --good: #4fb27c; --warn: #e0a040; --band: rgba(57,135,229,0.22); --path: rgba(57,135,229,0.45); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #17181a; --panel: #212226; --fg: #eeede9; --fg2: #c3c2b7; --fg3: #8f8e88; --rule: #34353a;
+  --us: #3987e5; --cn: #d95926; --pause: rgba(57,135,229,0.16); --ahead: rgba(217,89,38,0.12);
+  --accent: #3987e5; --good: #4fb27c; --warn: #e0a040; --band: rgba(57,135,229,0.22); --path: rgba(57,135,229,0.45); color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body { margin: 0; font: 14px/1.45 var(--sans); }
+.wrap { padding-block: 14px 18px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 980px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font-size: 17px; margin: 0; text-wrap: balance; font-weight: 650; letter-spacing: -0.005em; }
+.sub { color: var(--fg2); margin: 2px 0 0; font-size: 13px; max-width: 70ch; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px 18px; background: var(--panel); border-radius: 8px; padding: 12px 14px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg2); font-weight: 600; margin-bottom: 5px; padding: 0; }
+.pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.pills input { position: absolute; opacity: 0; pointer-events: none; }
+.pills label { font-size: 12.5px; padding: 3px 9px; border: 1px solid var(--rule); border-radius: 999px; cursor: pointer; background: var(--bg); color: var(--fg); user-select: none; line-height: 1.5; }
+.pills input:checked + label { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pills input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; }
+.ro .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg2); }
+.ro .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ro .n { font-size: 12px; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.chartbox { position: relative; }
+.chartbox h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.chartbox h2 .unit { font-weight: 400; color: var(--fg2); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--fg2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--fg2); font: 11px var(--sans); font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; font-size: 12px; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,0.12); white-space: nowrap; color: var(--fg); }
+.tip b { font-weight: 650; }
+.unitsw { display: inline-flex; gap: 4px; }
+.notes { font-size: 12px; color: var(--fg2); border-top: 1px solid var(--rule); padding-top: 10px; display: grid; gap: 6px; max-width: 80ch; }
+.notes b { color: var(--fg); font-weight: 600; }
+.unc { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 12px; color: var(--fg2); margin: 4px 0 2px; }
+.unc .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+.cap { font-size: 12px; color: var(--fg3); margin: 4px 0 0; max-width: 80ch; }
+fieldset.inactive { opacity: 0.4; pointer-events: none; }
+.viewrow { margin: 0; }
+.cal-ok { color: var(--good); } .cal-off { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>How big is the US lead over China, and what moves it?</h1>
+    <p class="sub">Every curve is a precomputed run of an AI Futures Model–based US–China simulation. China gets US algorithms (a share of each US software gain), distills deployed US models (a share of the gap), and runs its own compute. In “one world” view you set everything and see a single run; in “spread” view you see the middle of 118 calibrated worlds with an uncertainty band. Dashed lines show the same case with no US policy.</p>
+  </div>
+
+  <div class="unc viewrow">
+    <span class="lbl">View</span>
+    <span class="pills" role="radiogroup" aria-label="View">
+      <input type="radio" name="view" id="v-one" value="one" checked><label for="v-one">one world (all settings)</label>
+      <input type="radio" name="view" id="v-spread" value="spread"><label for="v-spread">spread across 118 calibrated worlds</label>
+    </span>
+    <span id="spreadnote" hidden>Greyed-out settings vary across the worlds; deployment, security and policy still apply.</span>
+  </div>
+  <form class="controls" id="controls" onsubmit="return false"></form>
+
+  <div class="readout" id="readout"></div>
+
+  <div class="chartbox" id="leadbox">
+    <h2>US lead over China <span class="unit" id="leadunit">months</span>
+      <span class="pills unitsw" role="radiogroup" aria-label="Lead units">
+        <input type="radio" name="unit" id="u-mo" value="mo" checked><label for="u-mo">calendar months</label>
+        <input type="radio" name="unit" id="u-py" value="py"><label for="u-py">2026 progress-years</label>
+      </span>
+    </h2>
+    <div class="legend" id="leadleg"></div>
+    <div class="unc" id="uncrow" hidden>
+      <span class="lbl">Interval</span>
+      <span class="pills" role="radiogroup" aria-label="Interval">
+                <input type="radio" name="ci" id="ci-50" value="50"><label for="ci-50">50%</label>
+        <input type="radio" name="ci" id="ci-80" value="80" checked><label for="ci-80">80%</label>
+        <input type="radio" name="ci" id="ci-90" value="90"><label for="ci-90">90%</label>
+        <input type="radio" name="ci" id="ci-95" value="95"><label for="ci-95">95%</label>
+      </span>
+      <span class="pills" role="radiogroup" aria-label="Sample worlds">
+        <input type="radio" name="sp" id="sp-0" value="0" checked><label for="sp-0">no sample worlds</label>
+        <input type="radio" name="sp" id="sp-12" value="12"><label for="sp-12">show 12 sample worlds</label>
+      </span>
+    </div>
+    <svg id="lead" viewBox="0 0 900 260" role="img" aria-label="US lead over time"></svg>
+    <div class="tip" id="tip1" hidden></div>
+    <p class="cap" id="bandcap" hidden>Each of the 118 worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags) fit so the no-policy lead matches today's ~7-month gap. Only deployment, security and policy are set here; everything else varies across worlds. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
+  </div>
+
+  <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
+  <div class="chartbox" id="capbox">
+    <h2>Capability <span class="unit">log₁₀ cumulative effective compute (AIFM units; drawn up to 2 OOM past ASI)</span></h2>
+    <div class="legend"><span><i class="sw" style="border-color:var(--us)"></i>US frontier</span><span><i class="sw" style="border-color:var(--cn)"></i>China (best of own, distilled, stolen)</span></div>
+    <svg id="cap" viewBox="0 0 900 240" role="img" aria-label="US and China capability over time"></svg>
+    <div class="tip" id="tip2" hidden></div>
+  </div>
+
+  <div class="notes" id="notes"></div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const LABELS = {
+  world: ['Takeoff world', {median: 'AIFM median params', faster: 'faster (20th pct)', slower: 'slower (80th pct)'}],
+  f: ['Algorithm leak: share of US software gains China gets', null],
+  S0: ['Distillation: share of gap to deployed US model', null],
+  deploy: ['US deployment', {public: 'frontier public', capAC: 'nothing above AC public'}],
+  harden: ['US security (ramps in 2027–29)', {none: 'none', partial: 'partial', strong: 'strong'}],
+  cn: ['China compute vs US leader', {'0.05': '5%', '0.12': '12%'}],
+  policy: ['US policy', {none: 'none', pause12_2027: 'pause 12 mo in 2027', pause12_AC: 'pause 12 mo at AC', pause24_AC: 'pause 24 mo at AC', leadburn_AC: 'pause at AC while lead > 3 mo', rd25: 'R&D ≤ 25% of compute', rd10: 'R&D ≤ 10% of compute'}],
+};
+const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', cn: '0.12', policy: 'none'};
+const state = Object.assign({}, DEFAULT);
+let unit = 'mo', ci = 80, sp = 0, view = 'one';
+
+// ---------- data decoding
+const cache = new Map();
+function arr(kind, idx) {
+  const key = kind + idx;
+  if (cache.has(key)) return cache.get(key);
+  const b = atob(DATA[kind][idx]); const n = b.length / 2; const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v / 20; }
+  cache.set(key, out); return out;
+}
+const fmt = v => String(v);
+function runKey(s) { return [s.world, s.f, s.S0, s.deploy, s.harden, s.cn, s.policy].join('|'); }
+function getRun(s) {
+  const r = DATA.runs[runKey(s)]; if (!r) return null;
+  return {us: arr('us', r[0]), cn: arr('cn', r[1]), pauses: r[2]};
+}
+
+// ---------- model-derived quantities
+const T = DATA.t;
+function activeClock(pauses) {
+  return t => { let paused = 0; for (const [a, b] of pauses) { if (t > a) paused += Math.min(t, b) - a; } return t - paused; };
+}
+function firstReach(ts, es, level) { // earliest time series reaches level (linear interp); null if never
+  if (es[0] >= level) return ts[0];
+  for (let i = 1; i < es.length; i++) if (es[i] >= level) { const f = (level - es[i - 1]) / ((es[i] - es[i - 1]) || 1e-9); return ts[i - 1] + f * (ts[i] - ts[i - 1]); }
+  return null;
+}
+function leadSeries(run, world) {
+  const H = DATA.hist[world];
+  const ts = H.t.concat(T), us = H.E.concat(Array.from(run.us));
+  const act = activeClock(run.pauses);
+  const anchor = DATA.meta[world].anchor;
+  const mo = [], py = [];
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i], c = run.cn[i], u = run.us[i];
+    if (c >= DATA.cap[world] - 1e-6 || u >= DATA.cap[world] - 1e-6) { mo.push(null); py.push(null); continue; }   // beyond ASI+2: outside the model's range
+    py.push((u - c) / anchor);
+    if (c <= u) { const tau = firstReach(ts, us, c); mo.push(tau === null ? null : (act(t) - act(tau)) * 12); }
+    else { const tau = firstReach(T, run.cn, u); mo.push(tau === null ? null : -(t - tau) * 12); }
+  }
+  return {mo, py};
+}
+function crossings(run, world) {
+  const ms = DATA.meta[world].ms; const o = {};
+  for (const k of ['AC', 'TED-AI']) { o[k] = {us: firstReach(T, run.us, ms[k]), cn: firstReach(T, run.cn, ms[k])}; }
+  return o;
+}
+
+// ---------- controls
+const form = document.getElementById('controls');
+for (const [k, [title, map]] of Object.entries(LABELS)) {
+  const vals = DATA.axes[k].map(fmt);
+  const fs = document.createElement('fieldset');
+  fs.innerHTML = `<legend>${title}</legend><div class="pills" role="radiogroup"></div>`;
+  const box = fs.querySelector('.pills');
+  vals.forEach(v => {
+    const id = `c-${k}-${v}`.replace(/[^\w-]/g, '_');
+    const inp = document.createElement('input'); inp.type = 'radio'; inp.name = k; inp.id = id; inp.value = v; inp.checked = state[k] === v;
+    const lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = map ? (map[v] ?? v) : (k === 'f' || k === 'S0' ? Math.round(+v * 100) + '%' : v);
+    inp.addEventListener('change', () => { state[k] = v; render(); });
+    box.append(inp, lab);
+  });
+  fs.dataset.key = k;
+  form.append(fs);
+}
+document.querySelectorAll('input[name=unit]').forEach(r => r.addEventListener('change', e => { unit = e.target.value; render(); }));
+document.querySelectorAll('input[name=view]').forEach(r => r.addEventListener('change', e => { view = e.target.value; render(); }));
+document.querySelectorAll('input[name=ci]').forEach(r => r.addEventListener('change', e => { ci = +e.target.value; render(); }));
+document.querySelectorAll('input[name=sp]').forEach(r => r.addEventListener('change', e => { sp = +e.target.value; render(); }));
+function arrQ(b64) { const k = 'q' + b64.length + b64.slice(0, 24) + b64.slice(-24); if (cache.has(k)) return cache.get(k);
+  const b = atob(b64); const n = b.length / 2; const out = new Array(n);
+  for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v === -32768 ? null : v / 10; }
+  cache.set(k, out); return out; }
+function cloud(s) { const c = DATA.mc && DATA.mc.combos[[s.deploy, s.harden, s.policy].join('|')]; return c || null; }
+
+// ---------- charts
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; }
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const M = {l: 46, r: 14, t: 10, b: 24};
+let _clipN = 0;
+function axes(svg, W, H, x0, x1, y0, y1, yticks, ylab) {
+  svg.innerHTML = '';
+  const cid = 'clip' + (++_clipN);
+  const defs = el('defs', {}, svg); const cp = el('clipPath', {id: cid}, defs);
+  el('rect', {x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b}, cp);
+  svg.dataset.clip = cid;
+  const X = t => M.l + (t - x0) / (x1 - x0) * (W - M.l - M.r);
+  const Y = v => M.t + (1 - (v - y0) / (y1 - y0)) * (H - M.t - M.b);
+  for (const v of yticks) { el('line', {x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), stroke: css('--rule'), 'stroke-width': 1}, svg); const tx = el('text', {x: M.l - 6, y: Y(v) + 4, 'text-anchor': 'end'}, svg); tx.textContent = ylab(v); }
+  for (let yr = Math.ceil(x0); yr <= x1; yr += (W < 600 ? 4 : 2)) { const tx = el('text', {x: X(yr), y: H - 6, 'text-anchor': 'middle'}, svg); tx.textContent = yr; el('line', {x1: X(yr), x2: X(yr), y1: H - M.b, y2: H - M.b + 4, stroke: css('--fg3')}, svg); }
+  return {X, Y};
+}
+function path(svg, xs, ys, X, Y, attrs) {
+  let d = '', pen = false;
+  for (let i = 0; i < xs.length; i++) { if (ys[i] === null || !isFinite(ys[i])) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(xs[i]).toFixed(1) + ',' + Y(ys[i]).toFixed(1); pen = true; }
+  return el('path', Object.assign({d, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'clip-path': `url(#${svg.dataset.clip})`}, attrs), svg);
+}
+function niceTicks(lo, hi, n) { const span = hi - lo; const step0 = span / n; const mag = Math.pow(10, Math.floor(Math.log10(step0))); const step = [1, 2, 3, 5, 10].map(m => m * mag).find(s => s >= step0); const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6)); return out; }
+
+function hover(svg, tip, W, X, xs, fmtFn) {
+  const line = el('line', {y1: M.t, y2: svg.viewBox.baseVal.height - M.b, stroke: css('--fg3'), 'stroke-dasharray': '3 3', visibility: 'hidden'}, svg);
+  const hit = el('rect', {x: M.l, y: 0, width: W - M.l - M.r, height: svg.viewBox.baseVal.height, fill: 'transparent'}, svg);
+  function move(ev) {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W;
+    let best = 0; for (let i = 0; i < xs.length; i++) if (Math.abs(X(xs[i]) - px) < Math.abs(X(xs[best]) - px)) best = i;
+    line.setAttribute('x1', X(xs[best])); line.setAttribute('x2', X(xs[best])); line.setAttribute('visibility', 'visible');
+    tip.innerHTML = fmtFn(best); tip.hidden = false;
+    const box = svg.parentElement.getBoundingClientRect(); let left = ev.clientX - box.left + 12; if (left + tip.offsetWidth > box.width) left = ev.clientX - box.left - tip.offsetWidth - 12;
+    tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (ev.clientY - box.top - tip.offsetHeight - 8) + 'px';
+  }
+  hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
+  hit.addEventListener('pointerleave', () => { tip.hidden = true; line.setAttribute('visibility', 'hidden'); });
+}
+const yr = t => t === null ? 'not by 2040' : t.toFixed(1);
+
+function yRange(vals) {
+  const all = vals.filter(v => v !== null && isFinite(v));
+  const capLo = unit === 'mo' ? -48 : -25, capHi = unit === 'mo' ? 72 : 30;   // lines beyond these leave the plot (clipped), never flatten
+  let lo = Math.max(capLo, Math.min(0, ...all)), hi = Math.min(capHi, Math.max(6, ...all)); if (hi - lo < 6) hi = lo + 6;
+  return [lo, hi];
+}
+function setupLead() {
+  const svg = document.getElementById('lead');
+  const W = Math.max(340, Math.round(svg.parentElement.clientWidth || 900)), H = W < 600 ? 220 : 260;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  return {svg, W, H};
+}
+function leadFrame(svg, W, H, lo, hi) {
+  const {X, Y} = axes(svg, W, H, 2026, 2040, lo, hi, niceTicks(lo, hi, 5), v => v);
+  el('rect', {x: M.l, y: Y(0), width: W - M.l - M.r, height: Math.max(0, Y(lo) - Y(0)), fill: css('--ahead')}, svg);
+  el('line', {x1: M.l, x2: W - M.r, y1: Y(0), y2: Y(0), stroke: css('--fg3'), 'stroke-width': 1}, svg);
+  if (lo < 0) { const t = el('text', {x: W - M.r - 4, y: Y(lo) - 6, 'text-anchor': 'end'}, svg); t.textContent = 'China ahead'; }
+  return {X, Y};
+}
+const legendItem = (style, label) => `<span><i class="sw" style="${style}"></i>${label}</span>`;
+function render() {
+  const spread = view === 'spread';
+  document.querySelectorAll('#controls fieldset').forEach(fs => fs.classList.toggle('inactive', spread && ['world', 'f', 'S0', 'cn'].includes(fs.dataset.key)));
+  document.getElementById('uncrow').hidden = !spread;
+  document.getElementById('spreadnote').hidden = !spread;
+  document.getElementById('bandcap').hidden = !spread;
+  document.getElementById('capbox').hidden = spread;
+  document.getElementById('capnote').hidden = !spread;
+  document.getElementById('leadunit').textContent = unit === 'mo' ? 'months of US progress (pauses excluded); below 0 = China ahead' : 'OOM gap ÷ 2026 progress rate; below 0 = China ahead';
+  (spread ? renderSpread : renderOne)();
+}
+function cloudCard(C, label) {
+  if (!C) return '';
+  const m = C.summary;
+  return `<div class="ro"><div class="k">${label}</div><div class="v">${(m.pfirst * 100).toFixed(0)}% China first</div><div class="n">lag at TED-AI: median ${m.lag[1].toFixed(0)} mo [80%: ${m.lag[0].toFixed(0)}, ${m.lag[2].toFixed(0)}]</div></div>`;
+}
+function renderSpread() {
+  const C = cloud(state), CB = cloud(Object.assign({}, state, {policy: 'none'}));
+  if (!C) return;
+  document.getElementById('readout').innerHTML = cloudCard(C, 'With chosen US policy') + (state.policy !== 'none' ? cloudCard(CB, 'No US policy (same deployment and security)') : '') +
+    `<div class="ro"><div class="k">Worlds</div><div class="v">${DATA.mc.n}</div><div class="n">AIFM takeoff draws × calibrated leak parameters</div></div>`;
+  const lv = DATA.mc.levels, lo_i = lv.indexOf((100 - ci) / 2), hi_i = lv.indexOf(100 - (100 - ci) / 2), md_i = lv.indexOf(50);
+  const qlo = arrQ(C[unit][lo_i]), qhi = arrQ(C[unit][hi_i]), qmd = arrQ(C[unit][md_i]);
+  const bmd = state.policy !== 'none' && CB ? arrQ(CB[unit][md_i]) : null;
+  const paths = sp > 0 ? C.paths[unit].slice(0, sp).map(arrQ) : [];
+  const [lo, hi] = yRange(qlo.concat(qhi, bmd || [], ...paths));
+  const {svg, W, H} = setupLead(); const {X, Y} = leadFrame(svg, W, H, lo, hi);
+  let seg = [];
+  const flush = () => { if (seg.length > 1) { const pts = seg.map(i => `${X(T[i]).toFixed(1)},${Y(qhi[i]).toFixed(1)}`).concat(seg.slice().reverse().map(i => `${X(T[i]).toFixed(1)},${Y(qlo[i]).toFixed(1)}`)); el('polygon', {points: pts.join(' '), fill: css('--band'), stroke: 'none', 'clip-path': `url(#${svg.dataset.clip})`}, svg); } seg = []; };
+  for (let i = 0; i < T.length; i++) { if (qlo[i] === null || qhi[i] === null) flush(); else seg.push(i); } flush();
+  for (const pth of paths) path(svg, T, pth, X, Y, {stroke: css('--path'), 'stroke-width': 0.8});
+  if (bmd) path(svg, T, bmd, X, Y, {stroke: css('--fg3'), 'stroke-dasharray': '5 4', 'stroke-width': 1.5});
+  path(svg, T, qmd, X, Y, {stroke: css('--us')});
+  document.getElementById('leadleg').innerHTML = legendItem('border-color:var(--us)', 'median world, chosen policy') + legendItem(`border-color:var(--band);border-top-width:8px`, `middle ${ci}% of worlds`) +
+    (bmd ? legendItem('border-color:var(--fg3);border-top-style:dashed', 'median world, no US policy') : '') + (sp ? legendItem('border-color:var(--path)', 'individual worlds') : '');
+  const u = unit === 'mo' ? 'mo' : 'prog-yrs';
+  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>median: ${qmd[i] === null ? '—' : qmd[i].toFixed(1)} ${u}<br>${ci}% of worlds: ${qlo[i] === null ? '—' : `${qlo[i].toFixed(1)} to ${qhi[i].toFixed(1)}`}${bmd ? `<br>no-policy median: ${bmd[i] === null ? '—' : bmd[i].toFixed(1)}` : ''}`);
+}
+function renderOne() {
+  const run = getRun(state); const base = getRun(Object.assign({}, state, {policy: 'none'}));
+  if (!run) return;
+  const w = state.world, ms = DATA.meta[w].ms, anchor = DATA.meta[w].anchor;
+  const L = leadSeries(run, w), LB = leadSeries(base, w), X0 = crossings(run, w);
+  const lagTED = (X0['TED-AI'].us !== null) ? (X0['TED-AI'].cn === null ? null : (X0['TED-AI'].cn - X0['TED-AI'].us) * 12) : undefined;
+  const i27 = T.indexOf(2027), cal = L.mo[i27];
+  const lagTxt = lagTED === undefined ? '—' : lagTED === null ? 'China not by 2040' : (lagTED >= 0 ? `${lagTED.toFixed(0)} mo` : `China ${(-lagTED).toFixed(0)} mo first`);
+  const pz = run.pauses.map(([a, b]) => `${((b - a) * 12).toFixed(0)} mo from ${a.toFixed(1)}`).join('; ') || 'none';
+  const calCls = (cal !== null && cal >= 4 && cal <= 12) ? 'cal-ok' : 'cal-off';
+  document.getElementById('readout').innerHTML = `
+    <div class="ro"><div class="k">US AC / TED-AI</div><div class="v">${yr(X0.AC.us)} / ${yr(X0['TED-AI'].us)}</div><div class="n">AIFM no-policy TED-AI: ${DATA.meta[w].ted.toFixed(1)}</div></div>
+    <div class="ro"><div class="k">China AC / TED-AI</div><div class="v">${yr(X0.AC.cn)} / ${yr(X0['TED-AI'].cn)}</div><div class="n">China = best of own, distilled, stolen</div></div>
+    <div class="ro"><div class="k">China lag at TED-AI</div><div class="v">${lagTxt}</div><div class="n">no US policy: ${(() => { const b = crossings(base, w)['TED-AI']; return b.us === null ? '—' : b.cn === null ? 'China not by 2040' : ((b.cn - b.us) * 12).toFixed(0) + ' mo'; })()}</div></div>
+    <div class="ro"><div class="k">US pause taken</div><div class="v" style="font-size:15px">${pz}</div><div class="n">training paused; chips keep arriving</div></div>
+    <div class="ro"><div class="k">Calibration check: lead in 2027</div><div class="v ${calCls}">${cal === null ? '—' : cal.toFixed(0) + ' mo'}</div><div class="n">observed ≈ 7 mo (Epoch ECI; 4–14)</div></div>`;
+  const ys = unit === 'mo' ? L.mo : L.py, yb = unit === 'mo' ? LB.mo : LB.py;
+  const [lo, hi] = yRange(ys.concat(state.policy !== 'none' ? yb : []));
+  const {svg, W, H} = setupLead(); const {X, Y} = leadFrame(svg, W, H, lo, hi);
+  for (const [a, b] of run.pauses) el('rect', {x: X(Math.max(2026, a)), y: M.t, width: Math.max(1, X(Math.min(2040, b)) - X(Math.max(2026, a))), height: H - M.t - M.b, fill: css('--pause')}, svg);
+  let lastX = -1e9, row = 0;
+  for (const [k, lab] of [['AC', 'US AC'], ['TED-AI', 'US TED-AI']]) {
+    const tx = X0[k].us; if (tx === null) continue;
+    el('line', {x1: X(tx), x2: X(tx), y1: M.t, y2: H - M.b, stroke: css('--fg3'), 'stroke-dasharray': '2 4'}, svg);
+    row = (X(tx) - lastX < 62) ? row + 1 : 0; lastX = X(tx);
+    const t = el('text', {x: X(tx) + 4, y: M.t + 10 + 13 * row}, svg); t.textContent = lab;
+  }
+  if (state.policy !== 'none') path(svg, T, yb, X, Y, {stroke: css('--fg3'), 'stroke-dasharray': '5 4', 'stroke-width': 1.5});
+  path(svg, T, ys, X, Y, {stroke: css('--us')});
+  document.getElementById('leadleg').innerHTML = legendItem('border-color:var(--us)', 'with chosen US policy') + (state.policy !== 'none' ? legendItem('border-color:var(--fg3);border-top-style:dashed', 'no US policy') : '') +
+    (run.pauses.length ? legendItem('border-color:var(--pause);border-top-width:8px', 'US paused') : '');
+  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>lead: ${ys[i] === null ? '—' : ys[i].toFixed(1)} ${unit === 'mo' ? 'mo' : 'prog-yrs'}${state.policy !== 'none' ? `<br>no policy: ${yb[i] === null ? '—' : yb[i].toFixed(1)}` : ''}`);
+  // capability chart
+  const svg2 = document.getElementById('cap'), H2 = W < 600 ? 210 : 240;
+  svg2.setAttribute('viewBox', `0 0 ${W} ${H2}`);
+  const H0 = DATA.hist[w].E[0];
+  const top = DATA.cap[w] + 0.3, bot = Math.floor(Math.min(H0, run.cn[0]) - 0.5);
+  const {X: X2, Y: Y2} = axes(svg2, W, H2, 2026, 2040, bot, top, niceTicks(bot, top, 5), v => v);
+  for (const [k, lab] of [['AC', 'AC'], ['TED-AI', 'TED-AI'], ['ASI', 'ASI']]) { if (ms[k] === undefined || ms[k] > top) continue; el('line', {x1: M.l, x2: W - M.r, y1: Y2(ms[k]), y2: Y2(ms[k]), stroke: css('--fg3'), 'stroke-dasharray': '4 4'}, svg2); const t = el('text', {x: M.l + 4, y: Y2(ms[k]) - 4}, svg2); t.textContent = lab; }
+  for (const [a, b] of run.pauses) el('rect', {x: X2(Math.max(2026, a)), y: M.t, width: Math.max(1, X2(Math.min(2040, b)) - X2(Math.max(2026, a))), height: H2 - M.t - M.b, fill: css('--pause')}, svg2);
+  const capv = DATA.cap[w];
+  const endAtCap = a => { const o = []; let hit = false; for (let i = 0; i < a.length; i++) { if (hit) { o.push(null); continue; } o.push(a[i]); if (a[i] >= capv - 1e-6) hit = true; } return o; };
+  path(svg2, T, endAtCap(run.us), X2, Y2, {stroke: css('--us')});
+  path(svg2, T, endAtCap(run.cn), X2, Y2, {stroke: css('--cn')});
+  hover(svg2, document.getElementById('tip2'), W, X2, T, i => `<b>${T[i].toFixed(2)}</b><br><span style="color:var(--us)">US</span> ${run.us[i].toFixed(1)} · <span style="color:var(--cn)">China</span> ${run.cn[i].toFixed(1)}<br>gap ${(run.us[i] - run.cn[i]).toFixed(1)} OOM = ${((run.us[i] - run.cn[i]) / anchor).toFixed(1)} prog-yrs`);
+}
+
+// notes
+const hd = DATA.hard;
+document.getElementById('notes').innerHTML = `
+  <div><b>What the knobs mean.</b> <i>Algorithm leak</i>: China's research stock gains that share of every US software gain, about 4 months after the US (the AI Futures Project's Plan A theft mechanism). <i>Distillation</i>: China's usable capability is its own level plus that share of the gap to the US's publicly deployed model (IFP-style); "nothing above AC public" caps that teacher at Automated Coder. <i>Security</i> ramps in over 2027–29: partial closes ${Math.round(hd.partial.e*100)}% of the stealable algorithm leak (floor ${hd.partial.f_floor}), adds ${Math.round(hd.partial.lag_add*12)} mo delay, cuts distillation quality to ${Math.round(hd.partial.q*100)}% and harvested data by ${Math.round(hd.partial.c*100)}%, at ${Math.round(hd.partial.cost*100)}% of US inputs; strong: ${Math.round(hd.strong.e*100)}%, floor ${hd.strong.f_floor}, +${Math.round(hd.strong.lag_add*12)} mo, ${Math.round(hd.strong.q*100)}%, ${Math.round(hd.strong.c*100)}%, ${Math.round(hd.strong.cost*100)}%.</div>
+  <div><b>Pauses</b> stop US frontier training; research continues and chips keep arriving. "Pause at AC while lead &gt; 3 mo" spends the lead down to 3 months (max 36). <b>R&amp;D caps</b> limit US research and training compute to that share of the lab's total compute (baseline 62%).</div>
+  <div><b>Held fixed:</b> China research labor 0.5× the US leader; China's compute share falls 0.06 OOM/yr; no Plan A research boost; no capacity-gap decay in distillation; China does not react to US policy. <b>Lead in months</b> = how long ago the US, not counting paused time, had China's current capability. In "one world" view each curve is a single run, not a forecast; the "spread" view samples the AIFM's own parameter distribution.</div>`;
+render();
+let _rz; window.addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(render, 120); });
+</script>

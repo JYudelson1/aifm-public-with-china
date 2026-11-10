@@ -1,0 +1,58 @@
+import json, base64, numpy as np
+import viz_grid as vg
+import nk_mc
+D = json.load(open('viz_data.json'))
+vg._G['dc'] = nk_mc.load_dists()
+hist = {}
+for w in D['meta']:
+    ref, _ = vg.ref_for(w)
+    ht = np.round(np.arange(2023.0, 2025.76, 0.25), 2)
+    hist[w] = dict(t=[float(x) for x in ht], E=[round(float(np.interp(x, ref['times'], ref['progress'])), 3) for x in ht])
+def enc(a):
+    q = np.clip(np.round(np.asarray(a) * 20), -32768, 32767).astype('<i2')
+    return base64.b64encode(q.tobytes()).decode()
+us_tab, cn_tab, idx_us, idx_cn, runs = [], [], {}, {}, {}
+cap = {w: (m['ms'].get('ASI', m['ms']['TED-AI'] + 3) + 2) for w, m in D['meta'].items()}
+for k, r in D['runs'].items():
+    c = cap[k.split('|')[0]]
+    eu, ec = enc(np.minimum(r['us'], c)), enc(np.minimum(r['cn'], c))
+    if eu not in idx_us: idx_us[eu] = len(us_tab); us_tab.append(eu)
+    if ec not in idx_cn: idx_cn[ec] = len(cn_tab); cn_tab.append(ec)
+    runs[k] = [idx_us[eu], idx_cn[ec], r['pauses']]
+axes = {k: [str(v) for v in vals] for k, vals in D['axes'].items()}
+# ---- uncertainty cloud from viz_mc.json
+import os
+mc = None
+if os.path.exists('viz_mc.json'):
+    M = json.load(open('viz_mc.json')); SS = M['samples']; N = len(SS)
+    LV = [2.5, 5, 10, 25, 50, 75, 90, 95, 97.5]
+    def encQ(a):
+        q = np.array([(-32768 if (v is None or not np.isfinite(v)) else int(np.clip(round(v * 10), -32767, 32767))) for v in a], dtype='<i2')
+        return base64.b64encode(q.tobytes()).decode()
+    rng = np.random.default_rng(5); pick = rng.permutation(N)[:12]
+    combos = {}
+    for cb in M['combos']:
+        ent = {}
+        for u in ('mo', 'py'):
+            mat = [[(np.nan if v is None else v) for v in SS[j][cb][u]] for j in range(N)]
+            mat = np.array(mat, float)
+            okc = np.sum(np.isfinite(mat), axis=0) >= 0.5 * N
+            qs = []
+            for l in LV:
+                with np.errstate(all='ignore'):
+                    col = np.nanpercentile(mat, l, axis=0)
+                qs.append(encQ([float(c) if k else None for c, k in zip(col, okc)]))
+            ent[u] = qs
+        ent['paths'] = {u: [encQ(SS[j][cb][u]) for j in pick] for u in ('mo', 'py')}
+        lag = np.array([((SS[j][cb]['ted_cn'] or 2040.0) - SS[j][cb]['ted_us']) * 12 for j in range(N) if SS[j][cb]['ted_us'] is not None])
+        ent['summary'] = dict(pfirst=float(np.mean(lag < 0)), lag=[float(x) for x in np.percentile(lag, [10, 50, 90])], n=int(len(lag)))
+        combos[cb] = ent
+    mc = dict(levels=LV, n=N, combos=combos)
+out = dict(mc=mc, cap=cap, t=D['t'], axes=axes, meta=D['meta'], hard=D['hard'], hist=hist, us=us_tab, cn=cn_tab, runs=runs)
+s = json.dumps(out, separators=(',', ':'))
+tpl = open('widget_template.html').read()
+page = tpl.replace('/*__DATA__*/null', s)
+open('widget/uschina_lead_explorer.html', 'w').write(page)
+lw = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n' + page.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '') + '\n</html>'
+open('widget/uschina_lead_explorer_LW.html', 'w').write(lw)
+print('runs', len(runs), 'unique US', len(us_tab), 'unique CN', len(cn_tab), 'data KB', len(s) // 1024, 'page KB', len(page) // 1024)

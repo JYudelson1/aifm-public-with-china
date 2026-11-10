@@ -1,3 +1,5 @@
+> **Fork note:** this fork adds [`uschina/`](uschina/): an analysis of the US–China AI lead under US pauses, slowdowns and security, built on the AI Futures Model. Everything outside that folder is the unmodified upstream AIFM. Not reviewed or endorsed by the AI Futures Project.
+
 # AI Futures Model
 
 The model and website behind [aifuturesmodel.com](https://www.aifuturesmodel.com/),
