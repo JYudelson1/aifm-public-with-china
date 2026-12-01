@@ -17,6 +17,7 @@ def run(s):
     r1 = np.random.default_rng(np.random.SeedSequence([31, i]))
     rt = dict(of=r1.uniform(0, 0.5), surge=r1.uniform(0, 0.5), erosion=r1.uniform(0, 0.1))
     hr = {k: float(r1.uniform(*v)) for k, v in RT_H.items()}
+    theft_e_rt = float(r1.uniform(0.3, 0.8))
     V = {   # one red-team component at a time
         'no policy | erosion only': dict(cn_erosion=rt['erosion']),
         'pause 12 mo 2027 | reduced overhang only': dict(pauses=[P(2027.0, 1.0, 'training', rt['of'])]),
@@ -25,12 +26,12 @@ def run(s):
         'harden + lead-burn | reduced overhang only': dict(harden=dict(start=2027.0, **hb), pauses=[LB('training', rt['of'])]),
         'harden + lead-burn | China surge only': dict(harden=dict(start=2027.0, **hb), pauses=[LB('training', 1.0)], cn_surge=rt['surge']),
         'harden + lead-burn | erosion only': dict(harden=dict(start=2027.0, **hb), pauses=[LB('training', 1.0)], cn_erosion=rt['erosion']),
-        'harden + lead-burn | pessimistic security only': dict(harden=dict(start=2027.0, **hr), pauses=[LB('training', 1.0)]),
+        'harden + lead-burn | pessimistic security only': dict(harden=dict(start=2027.0, **hr), pauses=[LB('training', 1.0)], theft_e=theft_e_rt),
     }
     out = {}
     for k, kw0 in V.items():
         kw = dict(lp); kw.update(kw0); kw['deploy_cap'] = 'AC'
-        o = simulate3(ref, data, t_end=2045.0, **kw); m = o['milestones']['TED-AI']
+        o = simulate3(ref, data, t_end=2045.0, stop_at='TED-AI', **kw); m = o['milestones']['TED-AI']
         pb = None
         for (st, en), spec in zip(o['pauses'], kw.get('pauses', [])):
             if spec.get('until_lead') is not None and st is not None: pb = (en - st) * 12

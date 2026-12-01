@@ -102,11 +102,27 @@ D1 [External: IFP] gap-share S₀ ≈ 0.5 · D2 [External: IFP] log-data rule fo
 ## 7. Red-team assumption set (`REDTEAM.md`, `mc_redteam.py`)
 These are pre-specified to make pauses costlier: reduced overhang U(0, 0.5), China compute surge during US pauses U(0, 0.5) OOM/yr, export-control erosion U(0, 0.1) OOM/yr from 2028, and pessimistic security priors. **The pause-friendly conclusions depend jointly on overhang + a passive China; see REDTEAM.md.**
 
+## 8. v5 changes (after the critical review). **Supersede the calibration in §3 P4/P11 and M4**
+
+| # | Tag | Assumption | Matters? |
+|---|---|---|---|
+| V1 | [NEW-struct] | **Calibration by history matching, not by constraining the future.** Each world starts at 2024.0 and runs the no-policy history to 2026.9. It's kept only if its lead matches Epoch's observed lead within ±1.5 months on two window means: 2024.5–2025.75 (observed ≈ 5.0 mo) and 2026.0–2026.9 (observed ≈ 7.4 mo). 2027+ is unconstrained. Before v5: start 2026.0, accept if the 2027.0 and 2028.0 leads were 4–12 months. That was a constraint on years nobody has observed, and its starting rule ignored the distillation teacher's lag, so accepted worlds sat at ~10 months, not ~7. | **H** |
+| V2 | [NEW-struct] | **Like-for-like lead.** Epoch's lead compares *public* models. The model-side equivalent is China's held capability vs the US frontier minus the US deploy lag. Assumes China's best models are public on release (true of the open-weight leaders). Forward results still report the strategic lead (US internal frontier vs China). | M |
+| V3 | [External: Epoch] | Observed lead = checkpoint date − date the US public frontier first reached the best Chinese model released by then. Uses Epoch ECI scores downloaded 2026-12-01 (Epoch's Nov 2026 method; `data/`), with linear interpolation between US frontier models. Chinese coverage before mid-2024 is thin, so earlier checkpoints aren't used. | M |
+| V4 | [NEW-param] | Gap at 2024.0 (China's held lag behind US public models) ~ U(2, 12) months, a nuisance parameter fit by the calibration. Tolerance ±1.5 months is a judgment call: the quarterly lead jumps around by ±1–2 months with release timing, and Epoch's per-model ECI interval is ±3–4 points (~±3 months). | M |
+| V5 | [NEW-param] | China's compute-share prior keeps its 2026 meaning (median 6% of the US leader's); the simulator starts from the 2024 value rolled back along the world's own trend. | L |
+| V6 | [AIFM-PlanA → off] | **Plan A boost term off in the mainline.** Its value depends on an arbitrary origin date (moving the origin by 2 years moved results noticeably). v4-and-earlier results with the boost on are kept as `*_prefix.json` sensitivity runs. | M |
+| V7 | [NEW-param] | **Weights theft back in all Monte Carlo runs.** Poisson events from 2027 at rate λ ~ logU(0.05, 0.5)/yr, ×U(2, 5) once the US has AC, ×(1 − h·e_w) as hardening ramps in. Weights protection e_w ~ U(0.6, 0.98) in the baseline and U(0.3, 0.8) in the red team. Common random numbers (one uniform per step per world), so policies in a world share their luck. No theft before 2027, and none in the calibration history (none is publicly known). | M |
+| V8 | [NEW-struct] | **ECI backtest weights.** Each AIFM takeoff draw is weighted by how well its ECI path matches Epoch's 2024.5–2026.5 frontier (Gaussian, σ = 2 ECI points per quarterly checkpoint). In practice the AIFM draws barely differ before 2026.5, because they're all anchored to the same mid-2026 ECI level and slope. The weights are near-uniform, so weighted and unweighted results are reported side by side. | L (by outcome) |
+| V9 | [NEW-struct] | Headline probabilities carry Monte Carlo sampling intervals (Wilson; paired bootstrap for differences). These don't cover prior uncertainty. | — |
+| V10 | [Scope] | **Unilateral US policy only.** China never pauses, and responds only in the red team (compute surge). Bilateral or verified pauses are out of scope. | H (scope) |
+
 ## 4. Not modeled
 - Detection of theft, and retaliation.
 - Sabotage.
 - Other countries.
 - Open-weight releases by US labs (which would be an extreme distillation channel: D = 0, d ≈ 0).
 - An alignment tax on the US.
-- A Chinese pause or a Chinese compute surge.
-- Uncertainty over the new parameters themselves: only swept, never given distributions.
+- A Chinese pause. A Chinese compute surge appears only in the red team.
+- A principled source for the new parameters' prior *shapes*. The Monte Carlo runs give them distributions (v3+), but those are judgment calls that the history match only partly constrains.
+- Bilateral or verified pauses (V10).

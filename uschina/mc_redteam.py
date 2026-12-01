@@ -48,12 +48,13 @@ def run(s):
     r1 = np.random.default_rng(np.random.SeedSequence([31, i]))
     rt = dict(of=r1.uniform(0, 0.5), surge=r1.uniform(0, 0.5), erosion=r1.uniform(0, 0.1))
     hp_rt = {k: float(r1.uniform(*v)) for k, v in RT_H.items()}
+    theft_e_rt = float(r1.uniform(0.3, 0.8))          # red team: weights protection removes only 30-80% of the hazard
     out = dict(i=i, rt=rt, hp_rt=hp_rt, res={})
     for setname, hp, of, extra in [('baseline', hp_base, 1.0, {}),
-                                   ('red team', hp_rt, rt['of'], dict(cn_surge=rt['surge'], cn_erosion=rt['erosion']))]:
+                                   ('red team', hp_rt, rt['of'], dict(cn_surge=rt['surge'], cn_erosion=rt['erosion'], theft_e=theft_e_rt))]:
         for name, kw0 in scen(hp, of).items():
             kw = dict(lp); kw.update(kw0); kw.update(extra); kw['deploy_cap'] = 'AC'
-            o = simulate3(ref, data, t_end=2045.0, **kw)
+            o = simulate3(ref, data, t_end=2045.0, stop_at='TED-AI', **kw)
             m = o['milestones']['TED-AI']
             pb = None
             for (st, en), spec in zip(o['pauses'], kw.get('pauses', [])):

@@ -16,6 +16,17 @@ stolen weights), plus:
 from __future__ import annotations
 import numpy as np
 from race import scaled, apply_rd_cap, Hist, SHORT, LN10, progress_rate_at_time
+from progress_model import config as _cfg
+_LOG10_FPH = float(np.log10(_cfg.FLOP_PER_H100E_YEAR))
+
+
+def _dlogE(t, logE, RS, data, r_sw, RS_0):
+    """d(logE)/dt exactly as in progress_model.progress_rate.progress_rate_at_time (cumulative formula + cap),
+    without the research-effort machinery that this quantity doesn't depend on."""
+    tc = float(np.interp(t, data.time, data.log10_training_H100e)) + _LOG10_FPH
+    ec = tc + r_sw * np.log10(max(RS, 1e-30) / RS_0)
+    d = 10.0 ** (ec - logE) / LN10
+    return min(d, _cfg.MAX_NORMALIZED_PROGRESS_RATE)
 from china_inputs import lead_months, _cross   # noqa: F401  (re-exported)
 
 
@@ -28,6 +39,11 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
               stop_after_asi=1.0,     # stop once BOTH sides exceed ASI + this many OOM
               cn_surge=0.0,           # extra China compute growth (OOM/yr) accrued while the US is paused (China reacts)
               cn_erosion=0.0, cn_erosion_start=2028.0,   # extra China compute-share growth (OOM/yr) from a date (export controls erode)
+              theft_rate=0.0, theft_start=2027.0, theft_ac_mult=1.0, theft_e=0.0, theft_seed=0,
+                                      # weights theft: Poisson events at rate theft_rate/yr from theft_start, x theft_ac_mult once
+                                      # the US has reached AC, x (1 - h*theft_e) as hardening ramps in. Common random numbers:
+                                      # one uniform per step from theft_seed, so policies in the same world share their luck.
+              stop_at=None,           # e.g. 'TED-AI': stop once BOTH the US and China's held capability have crossed it
               distill_mode=None, distill_oom=None, teacher=None, pause=None,   # accepted for compatibility, ignored
               **_ignored):
     P = ref['prepared_params']; RS_0 = ref['RS_0']
@@ -81,6 +97,8 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         act_hist.append(tt)
     act = act_hist[-1]
     E_stolen = -np.inf; pending = list(thefts); theft_log = []
+    _trng = np.random.default_rng(theft_seed) if theft_rate > 0 else None
+    _stop_E = ms_raw.get(stop_at, None) if stop_at else None
     t = t0; tau = t0
     keys = ('t', 'E_us', 'E_cn', 'E_held', 'RS_us', 'RS_cn', 'paused', 'f', 'S')
     out = {k: [] for k in keys}
@@ -155,6 +173,12 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
             else:
                 still.append(trig)
         pending = still
+        if _trng is not None:
+            u = _trng.random()
+            if t >= theft_start:
+                lam = theft_rate * (theft_ac_mult if E_us >= ms_raw.get('AC', np.inf) else 1.0) * (1.0 - h * theft_e)
+                if u < lam * step and E_us > E_stolen:
+                    E_stolen = E_us; theft_log.append((t, E_us))
         # ---- China
         f_t = algo_frac - h * (algo_frac - f_hard)
         lag_t = algo_lag + h * hz.get('lag_add', 0.0) if hz else algo_lag
@@ -164,7 +188,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         boost = (rs_l / RS_us0) ** f_t if (f_t > 0 and algo_boost) else 1.0
         E_helper = E_held_now if helper else E_cn
         _, dRS_c = progress_rate_at_time(t, [E_helper, RS_cn], cn_data, P, RS_0=RS_0, boost=boost, stolen_rs_growth_rate=stolen)
-        d_logE_c, _ = progress_rate_at_time(t, [E_cn, RS_cn], cn_data, P, RS_0=RS_0)
+        d_logE_c = _dlogE(t, E_cn, RS_cn, cn_data, P.r_software, RS_0)
         E_cn_n = E_cn + np.log10(1.0 + d_logE_c * LN10 * step)
         RS_cn_n = max(RS_cn + dRS_c * step, 1e-30)
 
@@ -179,6 +203,8 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         E_held_now, S_cur = held(E_cn, t, E_t)
         for k, v in zip(keys, (t, E_us, E_cn, E_held_now, RS_us, RS_cn, paused, f_t, S_cur)):
             out[k].append(v)
+        if _stop_E is not None and E_us >= _stop_E and E_held_now >= _stop_E:
+            break
         if E_us > ms_raw.get('ASI', np.inf) + stop_after_asi and E_held_now > ms_raw.get('ASI', np.inf) + stop_after_asi:
             break
 

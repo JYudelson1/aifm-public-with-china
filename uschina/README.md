@@ -26,17 +26,19 @@ US levers:
 - **Security hardening** as a ramp that cuts the algorithm leak toward an un-closable floor, adds implementation delay, degrades distillation and costs US inputs.
 - **A deployment cap** (nothing above AC is public).
 
-Leak parameters aren't identified by data individually. They're drawn from priors and kept only if the no-policy US lead in 2027–28 is 4–12 months (Epoch ECI: ~7 months). That's rejection ABC over the AIFM's own parameter distribution.
+Leak parameters aren't identified by data individually. They're drawn from priors, paired with a draw from the AIFM's own parameter distribution, and run from 2024. A world is kept only if its 2024–26 history matches the lead Epoch measures between public US and public Chinese models (≈5 months over mid-2024–2025, ≈7.4 months over 2026; ±1.5 months). That's rejection ABC by history matching, and it leaves the future unconstrained. "Consistent with the observed gap" is the right description, not "calibrated": many parameter combinations fit, and the fit says little about which channel does the work.
+
+**Scope: unilateral US policy only.** China never pauses, and it reacts to US policy only in the red team.
 
 ## Read these first
 
 | Doc | What |
 |---|---|
+| `docs/RESULTS.md` | **Current (v5) results**: history-matched worlds, weights theft on, Plan A boost off, sampling intervals, security decomposition |
 | `docs/ASSUMPTIONS.md` | **Every assumption, tagged AIFM / AIFM-PlanA / external / NEW**, with how much each matters |
-| `docs/V4.md` | Mainline-world levers: deployment cap, fractional hardening, lead-burn pause |
 | `docs/REDTEAM.md` | Pre-specified pause-unfriendly assumptions, plus a decomposition. **Read alongside V4** |
-| `docs/BACKCAST.md` | 2023→2026 backcast: where China would be without distillation or algorithm diffusion (also an out-of-sample check) |
-| `docs/V3.md` | Gap-share distillation, with milestone dates and 90% intervals per policy |
+| `docs/BACKCAST.md` | Counterfactual 2024→2026: where China would be today without distillation or algorithm diffusion (in-sample: the same window is used for calibration) |
+| `docs/V3.md`, `docs/V4.md` | v3/v4 mechanics and their (pre-v5) results |
 | `docs/LIT_DISTILL.md`, `docs/EVIDENCE.md` | Literature on distillation; evidence used to constrain *f* and China's compute |
 | `docs/MECHANISTIC.md`, `docs/MC2.md` | v2 (flat distillation multiplier) results and robustness |
 | `docs/REPORT.md`, `docs/WATER_SKIER.md`, `docs/RDCAP.md` | **Superseded** v1 "rope" model, where China's capability was a lagged floor on US capability. Kept for transparency |
@@ -58,7 +60,11 @@ Leak parameters aren't identified by data individually. They're drawn from prior
 | `china_inputs.py` | v2/v3 simulator (`simulate2`) and the `lead_months` metric. `simulate3` reproduces it exactly when new features are off (`v4_check.py`) |
 | `race.py` | v1 simulator (superseded), plus shared helpers: `load_reference`, `scaled`, `apply_rd_cap` |
 | `nk.py`, `nk_mc.py` | AIFM reference runs; sampling from the AIFM's own distribution (`model_uncertain_thomas.yaml`) |
-| `mc3.py` | **Calibrated worlds** (ABC; writes `mc3.json`, which most later analyses reuse) |
+| `mc3.py` | **History-matched worlds** (ABC from 2024; writes `mc3.json`, which every later analysis reuses) |
+| `observed_lead.py`, `data/` | Observed US–China lead from Epoch ECI scores (the calibration target) |
+| `eci_backtest.py` | Weights for AIFM takeoff draws by fit to Epoch's ECI frontier |
+| `mc_security.py` | Security decomposition: one hardening component at a time |
+| `analysis_v5.py`, `run_v5.sh` | v5 tables with sampling intervals; full pipeline |
 | `mc4.py`, `mc_redteam.py`, `mc_rt_decomp.py`, `backcast.py` | v4 levers, red team, decomposition, backcast |
 | `mc2.py`, `decomp.py`, `e1_*.py`, `e2_pause.py`, `e3_rdcap.py`, `calib2.py` | v2 experiments |
 | `viz_grid.py`, `viz_mc.py`, `build_widget.py`, `widget_template.html` | Precomputed run grid + calibrated-world cloud → the interactive explorer |
@@ -69,8 +75,11 @@ Leak parameters aren't identified by data individually. They're drawn from prior
 
 Set up the AIFM environment as in the [top-level README](../README.md) (Python 3.13 also works), plus `matplotlib`. Then, from this folder:
 
+`./run_v5.sh` runs everything below in order (~2.5 h on 4 cores), then `python analysis_v5.py > docs/results/v5_tables.md`.
+
 ```bash
-python mc3.py 160          # calibrated worlds, ~30 min on 4 cores → mc3.json
+python mc3.py 200          # history-matched worlds, ~35 min on 4 cores → mc3.json
+python eci_backtest.py     # ECI backtest weights → eci_weights.json
 python mc4.py              # v4 levers, ~12 min → mc4.json; analyze_mc4.py for tables
 python mc_redteam.py       # red team, ~20 min
 python backcast.py         # ~3 min (LAG0=10 for the sensitivity run)
@@ -78,7 +87,9 @@ python viz_grid.py && python viz_mc.py && python build_widget.py   # explorer, ~
 python fig_mc3.py mc3.json # figures → figures/
 ```
 
-Seeds are fixed, so reruns reproduce the saved JSON. The superseded v1 data (`results_*.json`, `nk_*.json`) isn't included; regenerate it with `scenarios.py` and `nk.py` if needed.
+Seeds are fixed, so reruns reproduce the saved JSON.
+
+**Why it's slow:** ~94% of the time goes to the AIFM's own `progress_rate_at_time`, called on scalars 2–3 times per 0.01-yr step, at ~0.9 ms per call. One world-policy run from 2024 to TED-AI is ~1 s, and a full Monte Carlo is a few thousand runs. v5 already replaced China's capability step with a closed-form equivalent (−33%) and stops runs once both sides pass TED-AI (−20–40%). The next big win would be batching many runs through a vectorized rate function: a rewrite of AIFM internals, not done here. The superseded v1 data (`results_*.json`, `nk_*.json`) isn't included; regenerate it with `scenarios.py` and `nk.py` if needed.
 
 ## Biggest open questions
 

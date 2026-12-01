@@ -48,7 +48,7 @@ def run(s):
     out = dict(i=i, leak=s['leak'], hp=hp, ac_ref=ref['ac_time'], scen={})
     for name, fn in SCEN.items():
         kw = dict(lp); kw.update(fn(hp)); kw['deploy_cap'] = 'AC'
-        o = simulate3(ref, data, t_end=2045.0, **kw)
+        o = simulate3(ref, data, t_end=2045.0, stop_at='TED-AI', **kw)
         m = o['milestones']
         ac_pause = None
         for (st, en), spec in zip(o['pauses'], kw.get('pauses', [])):
@@ -56,7 +56,7 @@ def run(s):
                 ac_pause = (en - st) * 12
         uac = m['AC']['us']
         lead_ac = float(lead_months(o, at=[uac - 0.005])[0]) if uac else None
-        out['scen'][name] = dict(ac_us=uac, ted_us=m['TED-AI']['us'], ac_cn=m['AC']['cn_held'], ted_cn=m['TED-AI']['cn_held'],
+        out['scen'][name] = dict(n_thefts=len(o['thefts']), ac_us=uac, ted_us=m['TED-AI']['us'], ac_cn=m['AC']['cn_held'], ted_cn=m['TED-AI']['cn_held'],
                                  ac_pause_mo=ac_pause, lead_at_us_ac=lead_ac,
                                  ever_ahead=bool((o['E_held'] > np.maximum.accumulate(o['E_us']) + 1e-6).any()))
     return out

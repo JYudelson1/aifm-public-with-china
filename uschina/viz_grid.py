@@ -4,7 +4,8 @@ from china_v4 import simulate3
 import nk, nk_mc
 from race import load_reference
 
-T0, T1, DT = 2026.0, 2040.0, 0.25
+T0, T1, DT = 2026.0, 2040.0, 0.25      # display window
+SIM_T0, L0_VIZ = 2024.0, 4.0           # simulation start; China's held lag behind US public models then (months; ~MC posterior median)
 TGRID = np.round(np.arange(T0, T1 + 1e-9, DT), 2)
 WORLDS = {'median': None, 'faster': 13, 'slower': 123}          # None = AIFM median params; ints = mc3 sample ids
 F = [0.1, 0.3, 0.5, 0.7, 0.9]
@@ -41,16 +42,18 @@ def _init(dc):
 def run(key):
     w, f, s, dep, hd, cn, pol = key
     ref, data = _G['refs'][w]
-    kw = dict(FIXED, algo_frac=f, S0=s, cn_comp=cn, cn_lag0=float(min(2.0, 0.58 / (1 - s))),
+    # Start 2024.0 like the calibrated MC worlds: China held L0_VIZ months behind US public models; cn = 2026 share.
+    lag0 = (L0_VIZ / 12 + FIXED['deploy_lag'] - s * (FIXED['deploy_lag'] + FIXED['access_lag'])) / (1 - s)
+    kw = dict(FIXED, algo_frac=f, S0=s, cn_comp=cn * 10 ** (-FIXED['cn_comp_growth'] * (2026.0 - SIM_T0)), cn_lag0=float(min(3.0, lag0)),
               deploy_cap=('AC' if dep == 'capAC' else None), harden=HARD[hd])
     p = POL[pol]
     if p == 'rd25': kw['rd_cap'] = dict(start=2027.0, share=0.25)
     elif p == 'rd10': kw['rd_cap'] = dict(start=2027.0, share=0.10)
     else: kw['pauses'] = p
-    o = simulate3(ref, data, t0=T0, t_end=T1, stop_after_asi=2.6, **kw)   # run until both pass the ASI+2 display cap
+    o = simulate3(ref, data, t0=SIM_T0, t_end=T1, stop_after_asi=2.6, **kw)   # run until both pass the ASI+2 display cap
     t = o['t']
-    us = np.interp(TGRID, np.r_[T0, t], np.r_[o['E_us'][0], o['E_us']])
-    cn_ = np.interp(TGRID, np.r_[T0, t], np.r_[o['E_held'][0], o['E_held']])
+    us = np.interp(TGRID, t, o['E_us'])
+    cn_ = np.interp(TGRID, t, o['E_held'])
     # after an early stop (both past ASI+1), hold flat
     us[TGRID > t[-1]] = o['E_us'][-1]; cn_[TGRID > t[-1]] = o['E_held'][-1]
     paus = [[round(a, 3), round(b, 3)] for a, b in o['pauses'] if a is not None]

@@ -28,7 +28,7 @@ def run(s):
         if p == 'rd25': kw['rd_cap'] = dict(start=2027.0, share=0.25)
         elif p == 'rd10': kw['rd_cap'] = dict(start=2027.0, share=0.10)
         else: kw['pauses'] = p
-        o = simulate3(ref, data, t0=2026.0, t_end=vg.T1, stop_after_asi=2.6, **kw)
+        o = simulate3(ref, data, t_end=vg.T1, stop_after_asi=2.6, **kw)   # starts at the world's calibrated t0 (2024)
         t = o['t']
         L = lead_months(o, at=list(TG))
         eu = np.interp(TG, t, o['E_us']); ec = np.interp(TG, t, o['E_held'])

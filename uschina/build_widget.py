@@ -48,7 +48,9 @@ if os.path.exists('viz_mc.json'):
         ent['summary'] = dict(pfirst=float(np.mean(lag < 0)), lag=[float(x) for x in np.percentile(lag, [10, 50, 90])], n=int(len(lag)))
         combos[cb] = ent
     mc = dict(levels=LV, n=N, combos=combos)
-out = dict(mc=mc, cap=cap, t=D['t'], axes=axes, meta=D['meta'], hard=D['hard'], hist=hist, us=us_tab, cn=cn_tab, runs=runs)
+from observed_lead import observed_leads
+obs26 = float(np.mean([o['lead'] for o in observed_leads([2026.0, 2026.25, 2026.5, 2026.75])]))
+out = dict(pub_off=vg.FIXED['deploy_lag'] * 12, obs26=obs26, mc=mc, cap=cap, t=D['t'], axes=axes, meta=D['meta'], hard=D['hard'], hist=hist, us=us_tab, cn=cn_tab, runs=runs)
 s = json.dumps(out, separators=(',', ':'))
 tpl = open('widget_template.html').read()
 page = tpl.replace('/*__DATA__*/null', s)

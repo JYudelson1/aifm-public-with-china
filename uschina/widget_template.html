@@ -60,14 +60,14 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
 <div class="wrap">
   <div>
     <h1>How big is the US lead over China, and what moves it?</h1>
-    <p class="sub">Every curve is a precomputed run of an AI Futures Model–based US–China simulation. China gets US algorithms (a share of each US software gain), distills deployed US models (a share of the gap), and runs its own compute. In “one world” view you set everything and see a single run; in “spread” view you see the middle of 118 calibrated worlds with an uncertainty band. Dashed lines show the same case with no US policy.</p>
+    <p class="sub">Every curve is a precomputed run of an AI Futures Model–based US–China simulation. China gets US algorithms (a share of each US software gain), distills deployed US models (a share of the gap), and runs its own compute. In “one world” view you set everything and see a single run; in “spread” view you see the middle of <span class="nW">the</span> calibrated worlds with an uncertainty band. Dashed lines show the same case with no US policy.</p>
   </div>
 
   <div class="unc viewrow">
     <span class="lbl">View</span>
     <span class="pills" role="radiogroup" aria-label="View">
       <input type="radio" name="view" id="v-one" value="one" checked><label for="v-one">one world (all settings)</label>
-      <input type="radio" name="view" id="v-spread" value="spread"><label for="v-spread">spread across 118 calibrated worlds</label>
+      <input type="radio" name="view" id="v-spread" value="spread"><label for="v-spread">spread across <span class="nW">the</span> calibrated worlds</label>
     </span>
     <span id="spreadnote" hidden>Greyed-out settings vary across the worlds; deployment, security and policy still apply.</span>
   </div>
@@ -98,7 +98,7 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
     </div>
     <svg id="lead" viewBox="0 0 900 260" role="img" aria-label="US lead over time"></svg>
     <div class="tip" id="tip1" hidden></div>
-    <p class="cap" id="bandcap" hidden>Each of the 118 worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags) fit so the no-policy lead matches today's ~7-month gap. Only deployment, security and policy are set here; everything else varies across worlds. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
+    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). Each world also has a random chance of US model weights being stolen (not in the one-world view). Only deployment, security and policy are set here; everything else varies across worlds. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
   </div>
 
   <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
@@ -146,6 +146,7 @@ function getRun(s) {
 
 // ---------- model-derived quantities
 const T = DATA.t;
+document.querySelectorAll('.nW').forEach(e => { e.textContent = DATA.mc ? DATA.mc.n : e.textContent; });
 function activeClock(pauses) {
   return t => { let paused = 0; for (const [a, b] of pauses) { if (t > a) paused += Math.min(t, b) - a; } return t - paused; };
 }
@@ -307,16 +308,17 @@ function renderOne() {
   const w = state.world, ms = DATA.meta[w].ms, anchor = DATA.meta[w].anchor;
   const L = leadSeries(run, w), LB = leadSeries(base, w), X0 = crossings(run, w);
   const lagTED = (X0['TED-AI'].us !== null) ? (X0['TED-AI'].cn === null ? null : (X0['TED-AI'].cn - X0['TED-AI'].us) * 12) : undefined;
-  const i27 = T.indexOf(2027), cal = L.mo[i27];
+  const i26 = [2026, 2026.25, 2026.5, 2026.75].map(x => T.indexOf(x)).filter(i => i >= 0 && L.mo[i] !== null);
+  const cal = i26.length ? i26.reduce((a, i) => a + L.mo[i], 0) / i26.length - DATA.pub_off : null;   // public-vs-public, like Epoch
   const lagTxt = lagTED === undefined ? '—' : lagTED === null ? 'China not by 2040' : (lagTED >= 0 ? `${lagTED.toFixed(0)} mo` : `China ${(-lagTED).toFixed(0)} mo first`);
   const pz = run.pauses.map(([a, b]) => `${((b - a) * 12).toFixed(0)} mo from ${a.toFixed(1)}`).join('; ') || 'none';
-  const calCls = (cal !== null && cal >= 4 && cal <= 12) ? 'cal-ok' : 'cal-off';
+  const calCls = (cal !== null && Math.abs(cal - DATA.obs26) <= 1.5) ? 'cal-ok' : 'cal-off';
   document.getElementById('readout').innerHTML = `
     <div class="ro"><div class="k">US AC / TED-AI</div><div class="v">${yr(X0.AC.us)} / ${yr(X0['TED-AI'].us)}</div><div class="n">AIFM no-policy TED-AI: ${DATA.meta[w].ted.toFixed(1)}</div></div>
     <div class="ro"><div class="k">China AC / TED-AI</div><div class="v">${yr(X0.AC.cn)} / ${yr(X0['TED-AI'].cn)}</div><div class="n">China = best of own, distilled, stolen</div></div>
     <div class="ro"><div class="k">China lag at TED-AI</div><div class="v">${lagTxt}</div><div class="n">no US policy: ${(() => { const b = crossings(base, w)['TED-AI']; return b.us === null ? '—' : b.cn === null ? 'China not by 2040' : ((b.cn - b.us) * 12).toFixed(0) + ' mo'; })()}</div></div>
     <div class="ro"><div class="k">US pause taken</div><div class="v" style="font-size:15px">${pz}</div><div class="n">training paused; chips keep arriving</div></div>
-    <div class="ro"><div class="k">Calibration check: lead in 2027</div><div class="v ${calCls}">${cal === null ? '—' : cal.toFixed(0) + ' mo'}</div><div class="n">observed ≈ 7 mo (Epoch ECI; 4–14)</div></div>`;
+    <div class="ro"><div class="k">Check vs today: 2026 lead, public models</div><div class="v ${calCls}">${cal === null ? '—' : cal.toFixed(1) + ' mo'}</div><div class="n">observed ${DATA.obs26.toFixed(1)} mo (Epoch ECI, 2026 avg); MC worlds must be within ±1.5</div></div>`;
   const ys = unit === 'mo' ? L.mo : L.py, yb = unit === 'mo' ? LB.mo : LB.py;
   const [lo, hi] = yRange(ys.concat(state.policy !== 'none' ? yb : []));
   const {svg, W, H} = setupLead(); const {X, Y} = leadFrame(svg, W, H, lo, hi);
