@@ -7,7 +7,7 @@ from race import load_reference
 T0, T1, DT = 2026.0, 2040.0, 0.25      # display window
 SIM_T0, L0_VIZ = 2024.0, 4.0           # simulation start; China's held lag behind US public models then (months; ~MC posterior median)
 TGRID = np.round(np.arange(T0, T1 + 1e-9, DT), 2)
-WORLDS = {'median': None, 'faster': 13, 'slower': 123}          # None = AIFM median params; ints = mc3 sample ids
+WORLDS = {'vfast': 906, 'faster': 13, 'fast': 2097, 'median': None, 'slower': 123}   # TED-AI ~2027.9, 2028.5, 2029.0, AIFM median, 2036.1          # None = AIFM median params; ints = mc3 sample ids
 F = [0.1, 0.3, 0.5, 0.7, 0.9]
 S0 = [0.3, 0.5]
 DEPLOY = ['public', 'capAC']

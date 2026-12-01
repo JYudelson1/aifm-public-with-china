@@ -117,7 +117,7 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
 const DATA = /*__DATA__*/null;
 
 const LABELS = {
-  world: ['Takeoff world', {median: 'AIFM median params', faster: 'faster (20th pct)', slower: 'slower (80th pct)'}],
+  world: ['Takeoff world (US TED-AI with no policy)', {vfast: 'very fast (late 2027)', faster: 'faster (mid 2028)', fast: 'fast (early 2029)', median: 'AIFM median params', slower: 'slower (2036)'}],
   f: ['Algorithm leak: share of US software gains China gets', null],
   S0: ['Distillation: share of gap to deployed US model', null],
   deploy: ['US deployment', {public: 'frontier public', capAC: 'nothing above AC public'}],
@@ -208,7 +208,7 @@ function cloud(s) { const c = DATA.mc && DATA.mc.combos[[s.deploy, s.harden, s.p
 
 // ---------- spread-view world filters (bins are quantiles of the calibrated worlds)
 const WF = {
-  speed: ['Filter worlds: takeoff speed (US AC date)', ['fast', 'middle', 'slow'], v => v.toFixed(1)],
+  speed: ['Filter worlds: US TED-AI date (no policy)', ['very fast', 'fast', 'middle', 'slow'], v => v.toFixed(1)],
   f: ['Filter worlds: algorithm leak', ['low', 'middle', 'high'], v => Math.round(v * 100) + '%'],
   S0: ['Filter worlds: distillation share', ['low', 'high'], v => Math.round(v * 100) + '%'],
   cn: ['Filter worlds: China compute in 2026', ['low', 'high'], v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'],

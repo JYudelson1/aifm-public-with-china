@@ -50,12 +50,14 @@ if os.path.exists('viz_mc.json'):
     # ---- per-world data so the spread view can filter worlds by setting (bands computed in the page)
     S3 = [x for x in json.load(open('mc3.json'))['samples'] if 'err' not in x]
     assert len(S3) == N, (len(S3), N)
-    attr = dict(speed=[x['ac'] for x in S3], f=[x['leak']['algo_frac'] for x in S3],
+    attr = dict(speed=[x['ted'] for x in S3], f=[x['leak']['algo_frac'] for x in S3],
                 S0=[x['leak']['S0'] for x in S3], cn=[x['leak']['cn_comp_2026'] for x in S3])
-    NB = dict(speed=3, f=3, S0=2, cn=2)
+    NB = dict(speed=4, f=3, S0=2, cn=2)
+    FIXED_EDGES = dict(speed=[2028.0, 2029.0, 2031.0])   # finer at the fast end (Joey); others are quantiles
     filt = {}
     for k, v in attr.items():
-        v = np.asarray(v, float); edges = np.quantile(v, np.linspace(0, 1, NB[k] + 1))
+        v = np.asarray(v, float)
+        edges = np.array([v.min()] + FIXED_EDGES[k] + [v.max()]) if k in FIXED_EDGES else np.quantile(v, np.linspace(0, 1, NB[k] + 1))
         code = np.clip(np.searchsorted(edges[1:-1], v, side='right'), 0, NB[k] - 1)
         filt[k] = dict(edges=[float(e) for e in edges], code=''.join(str(int(c)) for c in code))
     def enc8(rows):
