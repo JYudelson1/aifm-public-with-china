@@ -104,15 +104,24 @@ def apply_rd_cap(data, start, share=None, mult=None, series='all', ramp=0.0):
 
 
 class Hist:
-    """Append-only history for lagged lookups."""
-    def __init__(self):
-        self.t, self.v = [], []
+    """Append-only history for lagged lookups. Backed by growable float arrays, so a lookup is one
+    np.interp on views (O(log n)) instead of converting two Python lists every call (O(n)); same values."""
+    def __init__(self, cap=1024):
+        self._t = np.empty(cap); self._v = np.empty(cap); self.n = 0
     def add(self, t, v):
-        self.t.append(t); self.v.append(v)
+        if self.n == len(self._t):
+            self._t = np.concatenate([self._t, np.empty(self.n)]); self._v = np.concatenate([self._v, np.empty(self.n)])
+        self._t[self.n] = t; self._v[self.n] = v; self.n += 1
+    @property
+    def t(self):
+        return self._t[:self.n]
+    @property
+    def v(self):
+        return self._v[:self.n]
     def at(self, t):
-        if not self.t or t < self.t[0]:
+        if self.n == 0 or t < self._t[0]:
             return -np.inf
-        return float(np.interp(t, self.t, self.v))
+        return float(np.interp(t, self._t[:self.n], self._v[:self.n]))
 
 
 def simulate(ref, data, *, t0=2026.0, t_end=2034.0, dt=0.005, seed=0,

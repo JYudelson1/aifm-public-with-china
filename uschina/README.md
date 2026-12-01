@@ -59,6 +59,7 @@ Leak parameters aren't identified by data individually. They're drawn from prior
 | `china_v4.py` | **Current simulator** (`simulate3`): all channels and levers above |
 | `china_inputs.py` | v2/v3 simulator (`simulate2`) and the `lead_months` metric. `simulate3` reproduces it exactly when new features are off (`v4_check.py`) |
 | `race.py` | v1 simulator (superseded), plus shared helpers: `load_reference`, `scaled`, `apply_rd_cap` |
+| `fast_rate.py`, `fast_rate_check.py` | Scalar fast path for the AIFM rate function used by `simulate3` (~15x faster per world); the check script compares it to the original pointwise and end-to-end. `USCHINA_SLOW_RHS=1` switches back to the original |
 | `nk.py`, `nk_mc.py` | AIFM reference runs; sampling from the AIFM's own distribution (`model_uncertain_thomas.yaml`) |
 | `mc3.py` | **History-matched worlds** (ABC from 2024; writes `mc3.json`, which every later analysis reuses) |
 | `observed_lead.py`, `data/` | Observed US–China lead from Epoch ECI scores (the calibration target) |

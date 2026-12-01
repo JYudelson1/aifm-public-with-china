@@ -15,7 +15,16 @@ stolen weights), plus:
 """
 from __future__ import annotations
 import numpy as np
+import os
 from race import scaled, apply_rd_cap, Hist, SHORT, LN10, progress_rate_at_time
+from fast_rate import fast_rate
+# Fast scalar RHS (fast_rate.py; same formulas, checked by fast_rate_check.py). USCHINA_SLOW_RHS=1 uses the
+# original progress_rate_at_time everywhere, for comparisons.
+_SLOW = os.environ.get('USCHINA_SLOW_RHS', '') not in ('', '0')
+def _rhs(t, logE, RS, data, P, RS_0, boost=1.0, stolen=0.0):
+    if _SLOW:
+        return progress_rate_at_time(t, [logE, RS], data, P, RS_0=RS_0, boost=boost, stolen_rs_growth_rate=stolen)
+    return fast_rate(data, P, RS_0)(t, logE, RS, boost, stolen)
 from progress_model import config as _cfg
 _LOG10_FPH = float(np.log10(_cfg.FLOP_PER_H100E_YEAR))
 
@@ -152,7 +161,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
                     ofrac = min(ofrac, float(p.get('overhang_frac', 1.0 if p.get('overhang', True) else 0.0)))
         # ---- US
         cost = h * hz.get('cost', 0.0) if hz else 0.0
-        d_logE, dRS = progress_rate_at_time(tau, [E_us, RS_us], us_data(cost), P, RS_0=RS_0)
+        d_logE, dRS = _rhs(tau, E_us, RS_us, us_data(cost), P, RS_0)
         if paused:
             d_logE = 0.0
             if kind_full:
@@ -190,7 +199,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         stolen = f_t * re_l / rs_l if (f_t > 0 and rs_l > 0) else 0.0
         boost = (rs_l / RS_us0) ** f_t if (f_t > 0 and algo_boost) else 1.0
         E_helper = E_held_now if helper else E_cn
-        _, dRS_c = progress_rate_at_time(t, [E_helper, RS_cn], cn_data, P, RS_0=RS_0, boost=boost, stolen_rs_growth_rate=stolen)
+        _, dRS_c = _rhs(t, E_helper, RS_cn, cn_data, P, RS_0, boost, stolen)
         d_logE_c = _dlogE(t, E_cn, RS_cn, cn_data, P.r_software, RS_0)
         E_cn_n = E_cn + np.log10(1.0 + d_logE_c * LN10 * step)
         RS_cn_n = max(RS_cn + dRS_c * step, 1e-30)
