@@ -43,5 +43,6 @@ if __name__ == '__main__':
     d, c = nk_mc.load_dists()
     with mp.Pool(4, initializer=_winit, initargs=(d, c)) as pool:
         R = pool.map(run, S3, chunksize=1)
-    json.dump(dict(t=list(TG), combos=['|'.join(x) for x in COMBOS], samples=R), open('viz_mc.json', 'w'), separators=(',', ':'))
+    import gzip   # gzipped: ~130 MB raw at 2k worlds, over GitHub's 100 MB file limit
+    json.dump(dict(t=list(TG), combos=['|'.join(x) for x in COMBOS], samples=R), gzip.open('viz_mc.json.gz', 'wt'), separators=(',', ':'))
     print('samples', len(R))

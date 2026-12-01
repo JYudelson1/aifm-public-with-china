@@ -23,8 +23,9 @@ axes = {k: [str(v) for v in vals] for k, vals in D['axes'].items()}
 # ---- uncertainty cloud from viz_mc.json
 import os
 mc = None
-if os.path.exists('viz_mc.json'):
-    M = json.load(open('viz_mc.json')); SS = M['samples']; N = len(SS)
+if os.path.exists('viz_mc.json.gz'):
+    import gzip
+    M = json.load(gzip.open('viz_mc.json.gz', 'rt')); SS = M['samples']; N = len(SS)
     LV = [2.5, 5, 10, 25, 50, 75, 90, 95, 97.5]
     def encQ(a):
         q = np.array([(-32768 if (v is None or not np.isfinite(v)) else int(np.clip(round(v * 10), -32767, 32767))) for v in a], dtype='<i2')
