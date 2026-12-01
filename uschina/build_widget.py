@@ -47,7 +47,28 @@ if os.path.exists('viz_mc.json'):
         lag = np.array([((SS[j][cb]['ted_cn'] or 2040.0) - SS[j][cb]['ted_us']) * 12 for j in range(N) if SS[j][cb]['ted_us'] is not None])
         ent['summary'] = dict(pfirst=float(np.mean(lag < 0)), lag=[float(x) for x in np.percentile(lag, [10, 50, 90])], n=int(len(lag)))
         combos[cb] = ent
-    mc = dict(levels=LV, n=N, combos=combos)
+    # ---- per-world data so the spread view can filter worlds by setting (bands computed in the page)
+    S3 = [x for x in json.load(open('mc3.json'))['samples'] if 'err' not in x]
+    assert len(S3) == N, (len(S3), N)
+    attr = dict(speed=[x['ac'] for x in S3], f=[x['leak']['algo_frac'] for x in S3],
+                S0=[x['leak']['S0'] for x in S3], cn=[x['leak']['cn_comp_2026'] for x in S3])
+    NB = dict(speed=3, f=3, S0=2, cn=2)
+    filt = {}
+    for k, v in attr.items():
+        v = np.asarray(v, float); edges = np.quantile(v, np.linspace(0, 1, NB[k] + 1))
+        code = np.clip(np.searchsorted(edges[1:-1], v, side='right'), 0, NB[k] - 1)
+        filt[k] = dict(edges=[float(e) for e in edges], code=''.join(str(int(c)) for c in code))
+    def enc8(rows):
+        q = np.array([[(-128 if (v is None or not np.isfinite(v)) else int(np.clip(round(v), -127, 127))) for v in r] for r in rows], dtype='i1')
+        return base64.b64encode(q.tobytes()).decode()
+    def encT(vals):
+        q = np.array([(-32768 if v is None else int(round((v - 2020.0) * 100))) for v in vals], dtype='<i2')
+        return base64.b64encode(q.tobytes()).decode()
+    for cb in M['combos']:
+        combos[cb]['w'] = enc8([SS[j][cb]['mo'] for j in range(N)])
+        combos[cb]['tu'] = encT([SS[j][cb]['ted_us'] for j in range(N)])
+        combos[cb]['tc'] = encT([SS[j][cb]['ted_cn'] for j in range(N)])
+    mc = dict(levels=LV, n=N, combos=combos, filt=filt, nt=len(M['t']))
 from observed_lead import observed_leads
 obs26 = float(np.mean([o['lead'] for o in observed_leads([2026.0, 2026.25, 2026.5, 2026.75])]))
 out = dict(pub_off=vg.FIXED['deploy_lag'] * 12, obs26=obs26, mc=mc, cap=cap, t=D['t'], axes=axes, meta=D['meta'], hard=D['hard'], hist=hist, us=us_tab, cn=cn_tab, runs=runs)
