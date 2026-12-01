@@ -1,8 +1,8 @@
-Start 2023.0 with China ~7 months behind; n = 118 calibrated worlds. US lead over China (months), median [10, 90]:
+n = 139 calibrated worlds, each starting 2024.0. US public lead over China (months), median [10, 90]:
 
-| history since 2023 | 2024 | 2025 | **2026** |
+| history since 2024 | 2025.0 | 2026.0 | **2026.9 (now)** |
 |---|---|---|---|
-| as calibrated (all channels) | 9 [6, 10] | 8 [5, 10] | **7 [2, 10]** |
-| no distillation since 2023 | 13 [8, 16] | 10 [5, 16] | **10 [2, 16]** |
-| no algorithm diffusion since 2023 | 10 [8, 12] | 11 [9, 14] | **12 [10, 16]** |
-| neither | 16 [11, 19] | 17 [12, 22] | **18 [14, 24]** |
+| as calibrated (all channels) | 6 [5, 6] | 7 [6, 7] | **7 [6, 8]** |
+| no distillation since 2024 | 9 [7, 11] | 10 [8, 13] | **11 [9, 15]** |
+| no algorithm diffusion since 2024 | 7 [6, 9] | 9 [7, 12] | **10 [8, 15]** |
+| neither | 11 [9, 13] | 15 [11, 18] | **17 [13, 22]** |
