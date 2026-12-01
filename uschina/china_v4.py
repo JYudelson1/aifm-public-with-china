@@ -44,6 +44,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
                                       # the US has reached AC, x (1 - h*theft_e) as hardening ramps in. Common random numbers:
                                       # one uniform per step from theft_seed, so policies in the same world share their luck.
               stop_at=None,           # e.g. 'TED-AI': stop once BOTH the US and China's held capability have crossed it
+              theft_base=True,        # stolen weights become the base China keeps training from (own line ratchets up to them)
               distill_mode=None, distill_oom=None, teacher=None, pause=None,   # accepted for compatibility, ignored
               **_ignored):
     P = ref['prepared_params']; RS_0 = ref['RS_0']
@@ -180,6 +181,8 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
                 if u < lam * step and E_us > E_stolen:
                     E_stolen = E_us; theft_log.append((t, E_us))
         # ---- China
+        if theft_base and E_stolen > E_cn:
+            E_cn = E_stolen     # China continues training from the stolen weights; further own growth adds its compute to that stock
         f_t = algo_frac - h * (algo_frac - f_hard)
         lag_t = algo_lag + h * hz.get('lag_add', 0.0) if hz else algo_lag
         rs_l = H_rs.at(t - lag_t) if lag_t else RS_us
