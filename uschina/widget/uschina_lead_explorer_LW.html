@@ -70,10 +70,10 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
       <input type="radio" name="view" id="v-one" value="one" checked><label for="v-one">one world (all settings)</label>
       <input type="radio" name="view" id="v-spread" value="spread"><label for="v-spread">spread across <span class="nW">the</span> calibrated worlds</label>
     </span>
-    <span id="spreadnote" hidden>Greyed-out settings vary across the worlds; deployment, security and policy still apply. Use the world filters to keep only worlds in a range.</span>
+    <span id="spreadnote" hidden>Timelines, algorithm leak, distillation and China compute vary across the worlds; use the first panel to keep only worlds in a range. Deployment, security and policy below apply to every world.</span>
   </div>
+  <form class="controls" id="wfilt" onsubmit="return false" hidden><div style="grid-column:1/-1;font-weight:600;font-size:13px">Which worlds to include <span style="font-weight:400;color:var(--fg2)">(bands recompute from the matching worlds)</span></div></form>
   <form class="controls" id="controls" onsubmit="return false"></form>
-  <form class="controls" id="wfilt" onsubmit="return false" hidden></form>
 
   <div class="readout" id="readout"></div>
 
@@ -100,7 +100,7 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
     </div>
     <svg id="lead" viewBox="0 0 900 260" role="img" aria-label="US lead over time"></svg>
     <div class="tip" id="tip1" hidden></div>
-    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). Each world also has a random chance of US model weights being stolen (not in the one-world view). Only deployment, security and policy are set here; everything else varies across worlds. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
+    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). Each world also has a random chance of US model weights being stolen (not in the one-world view). Only deployment, security and policy are set for every world; everything else varies across worlds unless you narrow it in the first panel. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
   </div>
 
   <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
@@ -209,10 +209,10 @@ function cloud(s) { const c = DATA.mc && DATA.mc.combos[[s.deploy, s.harden, s.p
 
 // ---------- spread-view world filters (bins are quantiles of the calibrated worlds)
 const WF = {
-  speed: ['Filter worlds: US TED-AI date (no policy)', ['very fast', 'fast', 'middle', 'slow'], v => v.toFixed(1)],
-  f: ['Filter worlds: algorithm leak', ['low', 'middle', 'high'], v => Math.round(v * 100) + '%'],
-  S0: ['Filter worlds: distillation share', ['low', 'high'], v => Math.round(v * 100) + '%'],
-  cn: ['Filter worlds: China compute in 2026', ['low', 'high'], v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'],
+  speed: ['Timelines: US reaches TED-AI (no policy)', ['very fast', 'fast', 'middle', 'slow'], v => v.toFixed(1)],
+  f: ['Algorithm leak: share of US software gains China gets', ['low', 'middle', 'high'], v => Math.round(v * 100) + '%'],
+  S0: ['Distillation: share of gap to deployed US model', ['low', 'high'], v => Math.round(v * 100) + '%'],
+  cn: ['China compute vs US leader (2026)', ['low', 'high'], v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'],
 };
 const wform = document.getElementById('wfilt');
 if (DATA.mc && DATA.mc.filt) {
@@ -325,7 +325,7 @@ function leadFrame(svg, W, H, lo, hi) {
 const legendItem = (style, label) => `<span><i class="sw" style="${style}"></i>${label}</span>`;
 function render() {
   const spread = view === 'spread';
-  document.querySelectorAll('#controls fieldset').forEach(fs => fs.classList.toggle('inactive', spread && ['world', 'f', 'S0', 'cn'].includes(fs.dataset.key)));
+  document.querySelectorAll('#controls fieldset').forEach(fs => { fs.hidden = spread && ['world', 'f', 'S0', 'cn'].includes(fs.dataset.key); });
   document.getElementById('uncrow').hidden = !spread;
   wform.hidden = !spread || !(DATA.mc && DATA.mc.filt);
   const pyIn = document.getElementById('u-py'); pyIn.disabled = spread && filtered();
