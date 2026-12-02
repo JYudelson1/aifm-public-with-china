@@ -104,8 +104,12 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
 
   <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
   <div class="chartbox" id="capbox">
-    <h2>Capability <span class="unit">log₁₀ cumulative effective compute (AIFM units; drawn up to 2 OOM past ASI)</span></h2>
-    <div class="legend"><span><i class="sw" style="border-color:var(--us)"></i>US frontier</span><span><i class="sw" style="border-color:var(--cn)"></i>China (best of own, distilled, stolen)</span></div>
+    <h2>Capability <span class="unit" id="capunit">log₁₀ cumulative effective compute (AIFM units; drawn up to 2 OOM past ASI)</span>
+      <span class="pills unitsw" role="radiogroup" aria-label="Capability units" id="capsw" hidden>
+        <input type="radio" name="capu" id="cu-eci" value="eci" checked><label for="cu-eci">ECI</label>
+        <input type="radio" name="capu" id="cu-ted" value="ted"><label for="cu-ted">OOM vs TED-AI</label>
+      </span></h2>
+    <div class="legend" id="capleg"><span><i class="sw" style="border-color:var(--us)"></i>US frontier</span><span><i class="sw" style="border-color:var(--cn)"></i>China (best of own, distilled, stolen)</span></div>
     <svg id="cap" viewBox="0 0 900 240" role="img" aria-label="US and China capability over time"></svg>
     <div class="tip" id="tip2" hidden></div>
   </div>
@@ -127,7 +131,7 @@ const LABELS = {
 };
 const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', cn: '0.12', policy: 'none'};
 const state = Object.assign({}, DEFAULT);
-let unit = 'mo', ci = 80, sp = 0, view = 'one';
+let unit = 'mo', ci = 80, sp = 0, view = 'one', capu = 'eci';
 const wstate = {speed: 'any', f: 'any', S0: 'any', cn: 'any'};
 const MIN_W = 30;
 
@@ -200,6 +204,7 @@ document.querySelectorAll('input[name=unit]').forEach(r => r.addEventListener('c
 document.querySelectorAll('input[name=view]').forEach(r => r.addEventListener('change', e => { view = e.target.value; render(); }));
 document.querySelectorAll('input[name=ci]').forEach(r => r.addEventListener('change', e => { ci = +e.target.value; render(); }));
 document.querySelectorAll('input[name=sp]').forEach(r => r.addEventListener('change', e => { sp = +e.target.value; render(); }));
+document.querySelectorAll('input[name=capu]').forEach(r => r.addEventListener('change', e => { capu = e.target.value; render(); }));
 function arrQ(b64) { const k = 'q' + b64.length + b64.slice(0, 24) + b64.slice(-24); if (cache.has(k)) return cache.get(k);
   const b = atob(b64); const n = b.length / 2; const out = new Array(n);
   for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v === -32768 ? null : v / 10; }
@@ -331,8 +336,13 @@ function render() {
   if (pyIn.disabled && unit === 'py') { unit = 'mo'; document.getElementById('u-mo').checked = true; }
   document.getElementById('spreadnote').hidden = !spread;
   document.getElementById('bandcap').hidden = !spread;
-  document.getElementById('capbox').hidden = spread;
-  document.getElementById('capnote').hidden = !spread;
+  document.getElementById('capbox').hidden = false;
+  document.getElementById('capnote').hidden = true;
+  document.getElementById('capsw').hidden = !spread;
+  document.getElementById('capunit').textContent = !spread ? 'log₁₀ cumulative effective compute (AIFM units; drawn up to 2 OOM past ASI)'
+    : capu === 'eci' ? "Epoch Capabilities Index, via the AIFM's own linear mapping (15 pts/yr at mid-2026); far past today it is an extrapolated index"
+    : "OOM of effective compute relative to each world's own TED-AI level (0 = TED-AI)";
+  if (!spread) document.getElementById('capleg').innerHTML = legendItem('border-color:var(--us)', 'US frontier') + legendItem('border-color:var(--cn)', 'China (best of own, distilled, stolen)');
   document.getElementById('leadunit').textContent = unit === 'mo' ? 'months of US progress (pauses excluded); below 0 = China ahead' : 'OOM gap ÷ 2026 progress rate; below 0 = China ahead';
   (spread ? renderSpread : renderOne)();
 }
@@ -350,7 +360,7 @@ function renderSpread() {
     const idx = subset(); nW = idx.length;
     if (nW < MIN_W) {
       document.getElementById('readout').innerHTML = `<div class="ro"><div class="k">Worlds matching filters</div><div class="v cal-off">${nW}</div><div class="n">too few to draw a band (need ${MIN_W}); loosen a filter</div></div>`;
-      const {svg, W, H} = setupLead(); leadFrame(svg, W, H, -12, 24); document.getElementById('leadleg').innerHTML = ''; return;
+      const {svg, W, H} = setupLead(); leadFrame(svg, W, H, -12, 24); document.getElementById('leadleg').innerHTML = ''; document.getElementById('capbox').hidden = true; return;
     }
     const S = cloudSub(C0, idx), SB = state.policy !== 'none' ? cloudSub(CB0, idx) : null;
     C = {summary: S.summary}; CB = SB ? {summary: SB.summary} : null;
@@ -374,6 +384,46 @@ function renderSpread() {
     (bmd ? legendItem('border-color:var(--fg3);border-top-style:dashed', 'median world, no US policy') : '') + (sp ? legendItem('border-color:var(--path)', 'individual worlds') : '');
   const u = unit === 'mo' ? 'mo' : 'prog-yrs';
   hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>median: ${qmd[i] === null ? '—' : qmd[i].toFixed(1)} ${u}<br>${ci}% of worlds: ${qlo[i] === null ? '—' : `${qlo[i].toFixed(1)} to ${qhi[i].toFixed(1)}`}${bmd ? `<br>no-policy median: ${bmd[i] === null ? '—' : bmd[i].toFixed(1)}` : ''}`);
+  renderCapSpread(filtered() ? subset() : null, W);
+}
+function renderCapSpread(idx, W) {
+  const C = cloud(state); if (!C || !C.cu) { document.getElementById('capbox').hidden = true; return; }
+  const lv = DATA.mc.levels, lo_i = lv.indexOf((100 - ci) / 2), hi_i = lv.indexOf(100 - (100 - ci) / 2), md_i = lv.indexOf(50);
+  let xs, bands, mAC, mASI;
+  const med = a => { const v = a.filter(x => x !== null).sort((p, q) => p - q); return v.length ? pct(v, 50) : null; };
+  const LA = dec8(DATA.mc.lv.ac), LS = dec8(DATA.mc.lv.asi);
+  const all = idx || Array.from({length: DATA.mc.n}, (_, j) => j);
+  const E = capu === 'eci', K = DATA.mc.eci.k, P = DATA.mc.eci.ppp, cv = (j, x) => E ? K[j] + P[j] * x : x;
+  mAC = med(all.map(j => LA[j] === -128 ? null : cv(j, LA[j] / 5))); mASI = med(all.map(j => LS[j] === -128 ? null : cv(j, LS[j] / 5)));
+  const mTED = med(all.map(j => cv(j, 0)));
+  if (!idx) {
+    xs = T; bands = (E ? ['eu', 'ec'] : ['cu', 'cc']).map(k => ({lo: arrQ(C[k][lo_i]), hi: arrQ(C[k][hi_i]), md: arrQ(C[k][md_i])}));
+  } else {
+    const nY = Math.ceil(DATA.mc.nt / 4); xs = T.filter((_, i) => i % 4 === 0).slice(0, nY);
+    const Wc = dec8(C.wc);
+    bands = [0, 1].map(r => { const o = {lo: [], hi: [], md: []};
+      for (let t = 0; t < nY; t++) { const col = []; for (const j of idx) { const v = Wc[(2 * j + r) * nY + t]; if (v !== -128) col.push(cv(j, v / 5)); }
+        if (col.length < 0.5 * idx.length || !col.length) { o.lo.push(null); o.hi.push(null); o.md.push(null); continue; }
+        col.sort((a, b) => a - b); o.lo.push(pct(col, lv[lo_i])); o.hi.push(pct(col, lv[hi_i])); o.md.push(pct(col, 50)); }
+      return o; });
+  }
+  const svg2 = document.getElementById('cap'), H2 = W < 600 ? 210 : 240;
+  svg2.setAttribute('viewBox', `0 0 ${W} ${H2}`);
+  const vals = [].concat(...bands.map(b => b.lo.concat(b.hi))).filter(v => v !== null && isFinite(v));
+  const span = Math.max(...vals) - Math.min(...vals), pad = E ? 5 : 0.5;
+  const bot = Math.floor(Math.min(...vals, (mAC ?? mTED) - pad)), top = Math.ceil(Math.max(...vals, (mASI ?? mTED) + pad));
+  const {X, Y} = axes(svg2, W, H2, 2026, 2040, bot, top, niceTicks(bot, top, 5), v => v);
+  for (const [v, lab] of [[mAC, 'AC (median world)'], [mTED, E ? 'TED-AI (median world)' : 'TED-AI'], [mASI, 'ASI (median world)']]) { if (v === null || v > top || v < bot) continue;
+    el('line', {x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v), stroke: css('--fg3'), 'stroke-dasharray': '4 4'}, svg2); const t = el('text', {x: M.l + 4, y: Y(v) - 4}, svg2); t.textContent = lab; }
+  const fills = [css('--band'), 'rgba(235,104,52,0.16)'], strokes = [css('--us'), css('--cn')];
+  bands.forEach((b, r) => {
+    let seg = []; const flush = () => { if (seg.length > 1) { const pts = seg.map(i => `${X(xs[i]).toFixed(1)},${Y(b.hi[i]).toFixed(1)}`).concat(seg.slice().reverse().map(i => `${X(xs[i]).toFixed(1)},${Y(b.lo[i]).toFixed(1)}`)); el('polygon', {points: pts.join(' '), fill: fills[r], stroke: 'none', 'clip-path': `url(#${svg2.dataset.clip})`}, svg2); } seg = []; };
+    for (let i = 0; i < xs.length; i++) { if (b.lo[i] === null || b.hi[i] === null) flush(); else seg.push(i); } flush();
+  });
+  bands.forEach((b, r) => path(svg2, xs, b.md, X, Y, {stroke: strokes[r]}));
+  document.getElementById('capleg').innerHTML = legendItem('border-color:var(--us)', 'US, median world') + legendItem('border-color:var(--cn)', 'China, median world') +
+    legendItem(`border-color:var(--band);border-top-width:8px`, `middle ${ci}% of worlds`) + (idx ? '<span>filtered: yearly points</span>' : '');
+  hover(svg2, document.getElementById('tip2'), W, X, xs, i => `<b>${xs[i].toFixed(2)}</b><br><span style="color:var(--us)">US</span> median ${bands[0].md[i] === null ? '—' : bands[0].md[i].toFixed(1)} [${bands[0].lo[i] === null ? '—' : bands[0].lo[i].toFixed(1)}, ${bands[0].hi[i] === null ? '—' : bands[0].hi[i].toFixed(1)}]<br><span style="color:var(--cn)">China</span> median ${bands[1].md[i] === null ? '—' : bands[1].md[i].toFixed(1)} [${bands[1].lo[i] === null ? '—' : bands[1].lo[i].toFixed(1)}, ${bands[1].hi[i] === null ? '—' : bands[1].hi[i].toFixed(1)}]<br>${E ? 'ECI' : 'OOM vs TED-AI'}`);
 }
 function renderOne() {
   const run = getRun(state); const base = getRun(Object.assign({}, state, {policy: 'none'}));

@@ -31,10 +31,19 @@ if os.path.exists('viz_mc.json.gz'):
         q = np.array([(-32768 if (v is None or not np.isfinite(v)) else int(np.clip(round(v * 10), -32767, 32767))) for v in a], dtype='<i2')
         return base64.b64encode(q.tobytes()).decode()
     rng = np.random.default_rng(5); pick = rng.permutation(N)[:12]
+    # Per-world ECI conversion. The AIFM's ECI is linear in progress (ac_anchor.fit_eci_trend): ECI = k + ppp * (E - E_TED).
+    # Anchor k with the world's own no-policy US ECI at 2026.0 (eci_backtest prediction) and its US capability then.
+    _S3 = [x for x in json.load(open('mc3.json'))['samples'] if 'err' not in x]
+    _EW = json.load(open('eci_weights.json')); _ci = [o[0] for o in _EW['obs']].index(2026.0)
+    PPP = np.array([x['ppp'] for x in _S3], float)
+    KE = np.array([_EW['pred'][str(x['i'])][_ci] - x['ppp'] * SS[j]['public|none|none']['cu'][0] for j, x in enumerate(_S3)], float)
+    for j in range(N):
+        for cb in M['combos']:
+            r = SS[j][cb]; r['eu'] = [None if v is None else KE[j] + PPP[j] * v for v in r['cu']]; r['ec'] = [None if v is None else KE[j] + PPP[j] * v for v in r['cc']]
     combos = {}
     for cb in M['combos']:
         ent = {}
-        for u in ('mo', 'py'):
+        for u in ('mo', 'py', 'cu', 'cc', 'eu', 'ec'):
             mat = [[(np.nan if v is None else v) for v in SS[j][cb][u]] for j in range(N)]
             mat = np.array(mat, float)
             okc = np.sum(np.isfinite(mat), axis=0) >= 0.5 * N
@@ -71,7 +80,12 @@ if os.path.exists('viz_mc.json.gz'):
         combos[cb]['w'] = enc8([SS[j][cb]['mo'] for j in range(N)])
         combos[cb]['tu'] = encT([SS[j][cb]['ted_us'] for j in range(N)])
         combos[cb]['tc'] = encT([SS[j][cb]['ted_cn'] for j in range(N)])
-    mc = dict(levels=LV, n=N, combos=combos, filt=filt, nt=len(M['t']))
+        # capability per world, yearly (every 4th quarter), OOM vs the world's TED-AI level in fifths (int8 range ±25 OOM): US row then China row
+        combos[cb]['wc'] = enc8([[None if v is None else v * 5 for v in SS[j][cb][u][::4]] for j in range(N) for u in ('cu', 'cc')])
+    LVa = np.array([SS[j]['_lv']['ac'] for j in range(N)], float)
+    LVs = np.array([np.nan if SS[j]['_lv']['asi'] is None else SS[j]['_lv']['asi'] for j in range(N)], float)
+    lv_rel = dict(ac=enc8([[v * 5 for v in LVa]]), asi=enc8([[None if not np.isfinite(v) else v * 5 for v in LVs]]))
+    mc = dict(levels=LV, n=N, combos=combos, filt=filt, nt=len(M['t']), lv=lv_rel, eci=dict(k=[round(float(v), 2) for v in KE], ppp=[round(float(v), 3) for v in PPP]))
 from observed_lead import observed_leads
 obs26 = float(np.mean([o['lead'] for o in observed_leads([2026.0, 2026.25, 2026.5, 2026.75])]))
 out = dict(pub_off=vg.FIXED['deploy_lag'] * 12, obs26=obs26, mc=mc, cap=cap, t=D['t'], axes=axes, meta=D['meta'], hard=D['hard'], hist=hist, us=us_tab, cn=cn_tab, runs=runs)

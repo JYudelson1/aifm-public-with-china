@@ -21,7 +21,8 @@ def run(s):
     ms = {k: v['e'] - ref['rebase_offset'] for k, v in ref['milestones'].items()}
     cap = ms.get('ASI', ms['TED-AI'] + 3) + 2
     lp = dict(s['leak']); lp['cap_gap_G'] = np.inf if lp['cap_gap_G'] is None else lp['cap_gap_G']
-    out = {}
+    tl = ms['TED-AI']
+    out = {'_lv': dict(ac=ms['AC'] - tl, asi=(ms['ASI'] - tl) if 'ASI' in ms else None)}
     for dep, hd, pol in COMBOS:
         kw = dict(lp, deploy_cap=('AC' if dep == 'capAC' else None), harden=vg.HARD[hd])
         p = vg.POL[pol]
@@ -36,7 +37,10 @@ def run(s):
         mo = [float(x) if (k and np.isfinite(x)) else None for x, k in zip(L, ok)]
         py = [float((a - b) / ref['anchor_progress_rate']) if k else None for a, b, k in zip(eu, ec, ok)]
         m = o['milestones']['TED-AI']
-        out['|'.join((dep, hd, pol))] = dict(mo=mo, py=py, ted_us=m['us'], ted_cn=m['cn_held'])
+        # capability, OOM relative to this world's TED-AI level (0 = TED-AI), drawn up to the same ASI + 2 cap
+        cu = [float(a - tl) if k else None for a, k in zip(eu, ok)]
+        cc = [float(b - tl) if k else None for b, k in zip(ec, ok)]
+        out['|'.join((dep, hd, pol))] = dict(mo=mo, py=py, cu=cu, cc=cc, ted_us=m['us'], ted_cn=m['cn_held'])
     return out
 
 if __name__ == '__main__':
