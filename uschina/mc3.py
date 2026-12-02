@@ -53,6 +53,8 @@ def public_lead(o, lp, at):
     return lead_months(o, at=at) - 12 * lp['deploy_lag']
 FIXED = dict(distill_mode='gapshare', distill_oom=0.0)
 # Weights theft [NEW-param], drawn AFTER calibration (none observed to date, so calibration runs without it):
+# Mainline (Joey, 2026-12-02): NO weights theft. USCHINA_THEFT=1 restores the V7 hazard below (the explorer's theft toggle).
+THEFT_ON = os.environ.get('USCHINA_THEFT', '') not in ('', '0')
 THEFT = dict(
     theft_rate=lambda r: float(np.exp(r.uniform(np.log(0.05), np.log(0.5)))),   # events/yr from 2027, before US AC
     theft_ac_mult=lambda r: r.uniform(2.0, 5.0),                               # x once US has AC-level models (bigger prize)
@@ -71,6 +73,13 @@ POLICIES = {
     'pause 12 mo at US AC':                    lambda lp: P('AC', 1.0),
     'pause 24 mo at US AC':                    lambda lp: P('AC', 2.0),
     'pause 12 mo at US AC, no overhang':       lambda lp: P('AC', 1.0, False),
+    # later fixed start dates (an implementable policy: no actor knows its world's AC date in advance)
+    'pause 6 mo from Jul 2027':                lambda lp: P(2027.5, 0.5),
+    'pause 12 mo from Jul 2027':               lambda lp: P(2027.5, 1.0),
+    'pause 24 mo from Jul 2027':               lambda lp: P(2027.5, 2.0),
+    'pause 6 mo from Jan 2028':                lambda lp: P(2028.0, 0.5),
+    'pause 12 mo from Jan 2028':               lambda lp: P(2028.0, 1.0),
+    'pause 24 mo from Jan 2028':               lambda lp: P(2028.0, 2.0),
     'R&D ≤ 25%':                               lambda lp: dict(rd_cap=dict(start=2027.0, share=0.25)),
     'R&D ≤ 10%':                               lambda lp: dict(rd_cap=dict(start=2027.0, share=0.10)),
     'counter-distillation (90% data cut)':     lambda lp: dict(counter_c=0.9),
@@ -114,6 +123,11 @@ def run_sample(i):
         return dict(i=i, err='calibration rejected')
     rt = np.random.default_rng(np.random.SeedSequence([13, i]))
     lp.update({k: f(rt) for k, f in THEFT.items()}); lp['theft_seed'] = 20000 + i
+    if not THEFT_ON: lp['theft_rate'] = 0.0   # draws kept (same RNG stream), hazard switched off
+    return run_policies(i, ref, data, lp, m1, m2, L, tries)
+
+
+def run_policies(i, ref, data, lp, m1, m2, L, tries):
     rate = ref['anchor_progress_rate']
     # ECI points per unit of progress (log10 effective compute), as the AIFM defines capability_ecis: the ECI trend's
     # 15 points/yr at its reference date (2026.525) divided by the progress rate there.
@@ -134,28 +148,58 @@ def run_sample(i):
         lead = lead_months(o, at=list(GRID)); tg = o['t'][-1]
         if name == 'no policy':
             res['pub_lead'] = {str(a): float(x) for a, x in zip([2026.9, 2027.5, 2028.0, 2029.0], public_lead(o, lp, [2026.9, 2027.5, 2028.0, 2029.0]))}
+        if name == 'no policy': base = o
         tp = o['pause_start']
-        end = None
+        end = None; pace = None
         if tp is not None:
             end = float(lead_months(o, at=[tp + kw['pause']['dur'] - 0.01])[0])
+            # China's pace during the pause: its held-capability growth over [tp, tp+dur] vs the no-policy run's over the same window
+            a, b = tp, tp + kw['pause']['dur']
+            if b <= min(o['t'][-1], base['t'][-1]):
+                dp = float(np.interp(b, o['t'], o['E_held']) - np.interp(a, o['t'], o['E_held']))
+                db = float(np.interp(b, base['t'], base['E_held']) - np.interp(a, base['t'], base['E_held']))
+                pace = dict(t0=float(a), dE_pause=dp, dE_base=db, ratio=(dp / db if db > 1e-9 else None))
         ms = o['milestones']
         res['pol'][name] = dict(ted_us=u, ted_cn=c, ac_us=ms['AC']['us'], ac_cn=ms['AC']['cn_held'], n_thefts=len(o['thefts']),
-                                gap_py=gap, lead_at_pause_end=end,
+                                gap_py=gap, lead_at_pause_end=end, cn_pace=pace,
                                 E={k: [float(np.interp(g, o['t'], o[k])) if g <= tg else None for g in EG] for k in ('E_us', 'E_held', 'E_cn')},
                                 lead=[float(x) if g <= tg else None for x, g in zip(lead, GRID)],
                                 ever_ahead=bool((o['E_held'] > np.maximum.accumulate(o['E_us']) + 1e-6).any()))
     return res
 
 
+def rerun_world(s):
+    """Re-run the policies of an already-calibrated world (from an earlier mc3.json) with the current theft setting.
+    Calibration doesn't involve theft, so the accepted worlds and their leak draws are unchanged."""
+    if 'err' in s: return s
+    i = s['i']
+    sm = nk_mc.pmc._sample_parameter_dict(_SH['dists'], np.random.default_rng(np.random.SeedSequence(1000 + i)), _SH['corr'])
+    mp_ = {k: v for k, v in sm.items() if k in set(_SH['dists'])}
+    mp_.setdefault('horizon_extrapolation_type', nk_mc.mcfg_mod.DEFAULT_HORIZON_EXTRAPOLATION_TYPE)
+    mp_.setdefault('taste_schedule_type', nk_mc.mcfg_mod.DEFAULT_TASTE_SCHEDULE_TYPE)
+    ref, data = nk.ref_from_params(mp_)
+    lp = dict(s['leak']); lp['cap_gap_G'] = np.inf if lp['cap_gap_G'] is None else lp['cap_gap_G']
+    rt = np.random.default_rng(np.random.SeedSequence([13, i]))
+    lp.update({k: f(rt) for k, f in THEFT.items()}); lp['theft_seed'] = 20000 + i
+    if not THEFT_ON: lp['theft_rate'] = 0.0
+    c = s['cal']
+    return run_policies(i, ref, data, lp, c['m1'], c['m2'], np.array(c['path']), s['tries'])
+
+
 if __name__ == '__main__':
-    N = int(sys.argv[1])
     dists, corr = nk_mc.load_dists()
-    with mp.Pool(4, initializer=_winit, initargs=(dists, corr)) as pool:
-        R = pool.map(run_sample, range(N), chunksize=1)
+    if sys.argv[1] == '--from':   # python mc3.py --from old_mc3.json : same calibrated worlds, current theft setting
+        old = json.load(open(sys.argv[2]))['samples']
+        with mp.Pool(4, initializer=_winit, initargs=(dists, corr)) as pool:
+            R = pool.map(rerun_world, old, chunksize=4)
+    else:
+        N = int(sys.argv[1])
+        with mp.Pool(4, initializer=_winit, initargs=(dists, corr)) as pool:
+            R = pool.map(run_sample, range(N), chunksize=1)
     json.dump(dict(grid=list(GRID), eg=EG, policies=list(POLICIES), samples=R), open(os.environ.get('OUT', 'mc3.json'), 'w'))
     ok = [r for r in R if 'err' not in r]
     from collections import Counter
-    print('accepted', len(ok), 'of', N, Counter(r['err'].split(':')[0] if 'AC' not in r['err'] else 'AC out of range' for r in R if 'err' in r))
+    print('accepted', len(ok), 'of', len(R), Counter(r['err'].split(':')[0] if 'AC' not in r['err'] else 'AC out of range' for r in R if 'err' in r))
     print(f'observed window means: {OBS1:.2f}, {OBS2:.2f} mo; tolerance {TOL}')
     for k in ['S0', 'algo_frac', 'algo_lag', 'access_lag', 'deploy_lag', 'cn_comp_2026', 'cn_comp_growth', 'cal_L0']:
         v = np.array([float(r['leak'][k]) for r in ok])

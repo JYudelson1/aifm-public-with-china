@@ -99,7 +99,7 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
     </div>
     <svg id="lead" viewBox="0 0 900 260" role="img" aria-label="US lead over time"></svg>
     <div class="tip" id="tip1" hidden></div>
-    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). Each world also has a random chance of US model weights being stolen (not in the one-world view). Only deployment, security and policy are set for every world; everything else varies across worlds unless you narrow it in the first panel. Pauses start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
+    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). By default no US model weights are ever stolen (China's leak channels are the algorithm leak and distillation); the weights-theft control adds random thefts from 2027 (rate 0.05–0.5/yr, ×2–5 once the US has AC; stolen weights become China's training base). Only deployment, security and policy are set for every world; everything else varies across worlds unless you narrow it in the first panel. Pauses "at AC" start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
   </div>
 
   <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
@@ -127,9 +127,15 @@ const LABELS = {
   deploy: ['US deployment', {public: 'frontier public', capAC: 'nothing above AC public'}],
   harden: ['US security (ramps in 2027–29)', {none: 'none', partial: 'partial', strong: 'strong'}],
   cn: ['China compute vs US leader', {'0.05': '5%', '0.12': '12%'}],
-  policy: ['US policy', {none: 'none', pause12_2027: 'pause 12 mo in 2027', pause12_AC: 'pause 12 mo at AC', pause24_AC: 'pause 24 mo at AC', leadburn_AC: 'pause at AC while lead > 3 mo', rd25: 'R&D ≤ 25% of compute', rd10: 'R&D ≤ 10% of compute'}],
+  theft: ['US model weights can be stolen (spread view)', {off: 'no (default)', on: 'yes: random thefts from 2027, more likely after AC'}],
+  policy: ['US policy (the full grid of pause starts × lengths is in the spread view; one world has 12 mo in 2027 and 12 or 24 mo at AC)', {none: 'none',
+    pause6_2027: 'pause 6 mo from Jan 2027', pause12_2027: 'pause 12 mo from Jan 2027', pause24_2027: 'pause 24 mo from Jan 2027',
+    pause6_Jul2027: 'pause 6 mo from Jul 2027', pause12_Jul2027: 'pause 12 mo from Jul 2027', pause24_Jul2027: 'pause 24 mo from Jul 2027',
+    pause6_Jan2028: 'pause 6 mo from Jan 2028', pause12_Jan2028: 'pause 12 mo from Jan 2028', pause24_Jan2028: 'pause 24 mo from Jan 2028',
+    pause6_AC: 'pause 6 mo at AC', pause12_AC: 'pause 12 mo at AC', pause24_AC: 'pause 24 mo at AC',
+    leadburn_AC: 'pause at AC while lead > 3 mo', rd25: 'R&D ≤ 25% of compute', rd10: 'R&D ≤ 10% of compute'}],
 };
-const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', cn: '0.12', policy: 'none'};
+const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', cn: '0.12', theft: 'off', policy: 'none'};
 const state = Object.assign({}, DEFAULT);
 let unit = 'mo', ci = 80, sp = 0, view = 'one', capu = 'eci';
 const wstate = {speed: 'any', f: 'any', S0: 'any', cn: 'any'};
@@ -209,7 +215,23 @@ function arrQ(b64) { const k = 'q' + b64.length + b64.slice(0, 24) + b64.slice(-
   const b = atob(b64); const n = b.length / 2; const out = new Array(n);
   for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v === -32768 ? null : v / 10; }
   cache.set(k, out); return out; }
-function cloud(s) { const c = DATA.mc && DATA.mc.combos[[s.deploy, s.harden, s.policy].join('|')]; return c || null; }
+// Spread-view data lives in separate files (one per deployment × theft setting), fetched on first use.
+const ckey = s => [s.deploy, s.harden, s.policy].join('|') + (s.theft === 'on' ? '|theft' : '');
+const hasCombo = s => !!(DATA.mc && DATA.mc.keys.includes(ckey(s)));
+const MCF = {};
+function ensureData(s) {
+  if (!DATA.mc) return false;
+  if (DATA.mc.combos[ckey(s)]) return true;
+  const f = DATA.mc.files[s.deploy + '|' + (s.theft === 'on' ? 'on' : 'off')]; if (!f) return false;
+  if (!MCF[f]) {
+    MCF[f] = 'loading';
+    fetch(f).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(j => { Object.assign(DATA.mc.combos, j); MCF[f] = 'ok'; render(); })
+      .catch(() => { MCF[f] = 'err'; render(); });
+  }
+  return false;
+}
+function cloud(s) { const c = DATA.mc && DATA.mc.combos[ckey(s)]; return c || null; }
 
 // ---------- spread-view world filters (bins are quantiles of the calibrated worlds)
 const WF = {
@@ -329,7 +351,13 @@ function leadFrame(svg, W, H, lo, hi) {
 const legendItem = (style, label) => `<span><i class="sw" style="${style}"></i>${label}</span>`;
 function render() {
   const spread = view === 'spread';
-  document.querySelectorAll('#controls fieldset').forEach(fs => { fs.hidden = spread && ['world', 'f', 'S0', 'cn'].includes(fs.dataset.key); });
+  document.querySelectorAll('#controls fieldset').forEach(fs => { fs.hidden = spread ? ['world', 'f', 'S0', 'cn'].includes(fs.dataset.key) : fs.dataset.key === 'theft'; });
+  // grey out settings that have no runs: the extra pause starts/lengths exist only in the spread view, and only with nothing above AC public
+  document.querySelectorAll('input[name=policy]').forEach(inp => {
+    inp.disabled = spread ? !hasCombo(Object.assign({}, state, {policy: inp.value})) : !DATA.runs[runKey(Object.assign({}, state, {policy: inp.value}))]; });
+  if (document.querySelector(`input[name=policy][value="${state.policy}"]`).disabled) { state.policy = 'none'; document.querySelector('input[name=policy][value=none]').checked = true; }
+  document.querySelectorAll('input[name=theft]').forEach(inp => { if (inp.value === 'on') inp.disabled = !hasCombo(Object.assign({}, state, {theft: 'on'})); });
+  if (state.theft === 'on' && document.querySelector('input[name=theft][value=on]').disabled) { state.theft = 'off'; document.querySelector('input[name=theft][value=off]').checked = true; }
   document.getElementById('uncrow').hidden = !spread;
   wform.hidden = !spread || !(DATA.mc && DATA.mc.filt);
   const pyIn = document.getElementById('u-py'); pyIn.disabled = spread && filtered();
@@ -352,7 +380,13 @@ function cloudCard(C, label) {
   return `<div class="ro"><div class="k">${label}</div><div class="v">${(m.pfirst * 100).toFixed(0)}% China first</div><div class="n">lag at TED-AI: median ${m.lag[1].toFixed(0)} mo [80%: ${m.lag[0].toFixed(0)}, ${m.lag[2].toFixed(0)}]</div></div>`;
 }
 function renderSpread() {
-  const C0 = cloud(state), CB0 = cloud(Object.assign({}, state, {policy: 'none'}));
+  const sB = Object.assign({}, state, {policy: 'none'});
+  if (!ensureData(state) || !ensureData(sB)) {
+    const f = DATA.mc && DATA.mc.files[state.deploy + '|' + (state.theft === 'on' ? 'on' : 'off')];
+    document.getElementById('readout').innerHTML = `<div class="ro"><div class="k">Spread view</div><div class="v">${MCF[f] === 'err' ? 'could not load' : 'loading…'}</div><div class="n">${MCF[f] === 'err' ? 'data file ' + f + ' is missing' : 'fetching the runs for this setting'}</div></div>`;
+    return;
+  }
+  const C0 = cloud(state), CB0 = cloud(sB);
   if (!C0) return;
   const lv = DATA.mc.levels, lo_i = lv.indexOf((100 - ci) / 2), hi_i = lv.indexOf(100 - (100 - ci) / 2), md_i = lv.indexOf(50);
   let C = C0, CB = CB0, nW = DATA.mc.n, qlo, qhi, qmd, bmd = null, paths = [];

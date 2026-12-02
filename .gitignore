@@ -90,3 +90,7 @@ scripts/latex/out/
 /mc_outputs/
 uschina/viz_mc.json
 uschina/logs/
+
+# spread-view raw runs (>100 MB gzipped): regenerate with viz_mc.py; the explorer uses widget/data/*.json
+uschina/viz_mc.json.gz
+uschina/viz_mc_theft.json.gz

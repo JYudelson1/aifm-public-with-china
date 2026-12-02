@@ -7,7 +7,16 @@ import viz_grid as vg
 
 D3 = json.load(open('mc3.json')); S3 = [s for s in D3['samples'] if 'err' not in s]
 TG = vg.TGRID
-COMBOS = list(itertools.product(vg.DEPLOY, vg.HARD, vg.POL))
+import os
+# Spread-view policies: the one-world set plus the full pause grid (start Jan 2027 / Jul 2027 / Jan 2028 / at US AC x 6/12/24 mo).
+_PZ = lambda trig, dur: [dict(trigger=trig, dur=dur, kind='training', overhang=True)]
+POL = dict(vg.POL)
+for _tn, _tr in (('2027', 2027.0), ('Jul2027', 2027.5), ('Jan2028', 2028.0), ('AC', 'AC')):
+    for _d in (6, 12, 24):
+        POL.setdefault(f'pause{_d}_{_tn}', _PZ(_tr, _d / 12))
+FULL_DEPLOY = os.environ.get('VIZ_FULL_DEPLOY', 'capAC').split(',')   # deployments that get the full pause grid
+COMBOS = [c for c in itertools.product(vg.DEPLOY, vg.HARD, POL) if c[2] in vg.POL or c[0] in FULL_DEPLOY]
+THEFT = os.environ.get('USCHINA_THEFT', '') not in ('', '0')   # theft-on twin for the explorer toggle
 _SH = {}
 def _winit(d, c): _SH['dists'], _SH['corr'] = d, c
 
@@ -25,7 +34,11 @@ def run(s):
     out = {'_lv': dict(ac=ms['AC'] - tl, asi=(ms['ASI'] - tl) if 'ASI' in ms else None)}
     for dep, hd, pol in COMBOS:
         kw = dict(lp, deploy_cap=('AC' if dep == 'capAC' else None), harden=vg.HARD[hd])
-        p = vg.POL[pol]
+        if THEFT:   # mc3.json stores theft_rate = 0 (mainline); redraw the world's V7 theft parameters
+            import mc3
+            rt = np.random.default_rng(np.random.SeedSequence([13, i]))
+            kw.update({k: f(rt) for k, f in mc3.THEFT.items()}); kw['theft_seed'] = 20000 + i
+        p = POL[pol]
         if p == 'rd25': kw['rd_cap'] = dict(start=2027.0, share=0.25)
         elif p == 'rd10': kw['rd_cap'] = dict(start=2027.0, share=0.10)
         else: kw['pauses'] = p
@@ -48,5 +61,5 @@ if __name__ == '__main__':
     with mp.Pool(4, initializer=_winit, initargs=(d, c)) as pool:
         R = pool.map(run, S3, chunksize=1)
     import gzip   # gzipped: ~130 MB raw at 2k worlds, over GitHub's 100 MB file limit
-    json.dump(dict(t=list(TG), combos=['|'.join(x) for x in COMBOS], samples=R), gzip.open('viz_mc.json.gz', 'wt'), separators=(',', ':'))
+    json.dump(dict(t=list(TG), combos=['|'.join(x) for x in COMBOS], samples=R), gzip.open(os.environ.get('OUT', 'viz_mc_theft.json.gz' if THEFT else 'viz_mc.json.gz'), 'wt'), separators=(',', ':'))
     print('samples', len(R))
