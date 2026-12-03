@@ -1,4 +1,4 @@
-# Rate-based security ramp: design proposal (not wired in, nothing swept)
+# Rate-based security ramp (explorer)
 
 Status: wired into the explorer runs (viz_grid / viz_mc / build_widget / widget_template); sweeps not yet rerun.
 
