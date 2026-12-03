@@ -46,19 +46,13 @@ With a Jan-2027 pause, "starts at pause" and "starts now" are the same run.
 
 **Changes vs today if "from now" switches to this model:** today both levels ramp linearly over Jan 2027 → Jan 2029 in every world. Under this model they speed up as AI improves. Partial finishes sooner (end 2027 to mid 2028), and strong lands mid 2028 to mid 2029, depending on the world. Mainline RESULTS row B (mc4, per-world draws) isn't affected either way.
 
-## Explorer levels
+## Explorer controls (final, Joey 2026-12-03)
 
-very little (current) · partial from now · strong from now · partial at pause · strong at pause, plus a toggle "pause speeds up security 4×". The at-pause levels only exist with a pause policy; with no pause they equal "very little".
+- **Security target:** very little (current) / partial / strong. Every level starts in Jan 2027 at the base rate × AI boost.
+- **During pauses and R&D caps:** no extra effort / 4× faster (default) / only starts at a pause or cap, then 4×. Under "only", nothing happens without a pause or cap, and a Jan-2027 pause is the same as "4× faster".
 
 **Theft (toggle only):** h already scales the theft hazard by (1 − h·e_w). Proposal: strong keeps the world's drawn e_w ~ U(0.6, 0.98), and partial gets 0.6 × e_w. Still open from earlier: making the theft hazard depend on the US–China capability gap (not built).
 
-## Run scope (needs Joey's OK; long runs go on his computer)
+## Run
 
-Measured cost: about 9.5 s per world for today's 148 spread-view combos, i.e. about 82 min per twin on 4 cores.
-
-| option | combos per twin | 4-core time, no-theft + theft twins |
-|---|---|---|
-| full: 5 levels × toggle on every pause policy, both deployments | ~252 | ~3.5 h + ~3.5 h |
-| trimmed: frontier-public deployment keeps only the 4 original pauses; theft twin only with the toggle on | ~170 / ~120 | ~2.5 h + ~1.5 h |
-
-Plus the one-world grid (viz_grid, minutes) and build_widget. The spread-view data files have to split further to stay under 16 MB each (a build_widget + page change, already scoped).
+Full explorer rerun chosen by Joey (2026-12-03): viz_grid plus viz_mc for both deployments, theft off and on (VIZ_FULL_DEPLOY=public,capAC), then build_widget. It's about 2.9 h on 4 cores; set NPROC for more.
