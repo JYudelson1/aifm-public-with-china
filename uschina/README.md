@@ -46,10 +46,14 @@ Leak parameters aren't identified by data individually. They're drawn from prior
 
 ## Headline results (with the caveats that matter)
 
-- **Today's ~7-month gap emerges from the model.** Run 2023→2026, it settles at 7–8 months from either a 7- or 10-month start (`docs/BACKCAST.md`).
-- **Security that closes most of the algorithm leak is the biggest lever.** With nothing above AC deployed, hardening takes P(China first to TED-AI) from 18% to 3% (baseline assumptions) or 22% to 11% (red team).
-- **Long pauses at AC and deep R&D caps are costly under every assumption set** (P(China first) 50–83%).
-- **Whether *early* pauses are cheap depends jointly on two things:** (a) the chip buildout continuing during the pause, and (b) China not accelerating while the US waits. Under baseline assumptions a 12-month pause in 2027 barely matters (19% vs 18%). Under the red team it's 43%. No single assumption flips it; the combination does.
+v5: 2,068 history-matched worlds, no weights theft (a theft-on twin is in `mc3_theft.json` and the explorer). "Mainline" means nothing above AC is deployed. Details and intervals: `docs/RESULTS.md`.
+
+- **With no US policy, China doesn't reach TED-AI first in any world** (0 of 2,068). Its lag at TED-AI is 13 [5, 64] months in the mainline (median [10, 90]). The leak channels pull China toward the US frontier but not past it.
+- **Early pauses are nearly free; pauses at AC are not.** P(China first) for a 12-month pause from Jan 2027 is 0%, versus 5% at AC. For 24 months it's 3% versus 23% (mainline full-R&D pause at AC: 15%). The cost sits in fast timelines: with TED-AI by 2029, 12 / 24 months at AC give 14% / 60%. Deep R&D caps (≤ 10% of compute) give 6%.
+- **The red team makes early pauses costly too** (12 months in 2027: 6–8%, mostly in slow-timeline worlds) and roughly doubles the cost of long pauses at AC (55–58%). No single red-team assumption does it; the combination does.
+- **Pausing slows China:** during a 12-month US pause in 2027, China advances at 0.68× its no-pause pace, because its leak channels feed off US progress.
+- **Security buys margin and makes pauses safer.** In the mainline, the hardening ramp from 2027 widens China's lag at TED-AI from 13 to 25 months for ~0.5 months of US delay, mostly by cutting the algorithm leak. With hardening, a lead-burn pause at AC buys ~19 months at 0% P(China first) (11–12 months at 1–3% under the red team).
+- **The 2024–26 gap is a calibration target, not a prediction.** Worlds are kept only if they match Epoch's observed lead, so the match is in-sample. Given the priors, distillation plus algorithm diffusion account for ~10 of the ~17 months the US would otherwise lead by today.
 - **Structural caveat inherited from the AIFM:** capability is cumulative effective compute dominated by the latest runs, and compute is exogenous (no revenue feedback or path dependence). This tilts toward pauses being cheap.
 
 ## Code map
