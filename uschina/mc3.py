@@ -53,7 +53,7 @@ def public_lead(o, lp, at):
     return lead_months(o, at=at) - 12 * lp['deploy_lag']
 FIXED = dict(distill_mode='gapshare', distill_oom=0.0)
 # Weights theft [NEW-param], drawn AFTER calibration (none observed to date, so calibration runs without it):
-# Mainline (Joey, 2026-12-02): NO weights theft. USCHINA_THEFT=1 restores the V7 hazard below (the explorer's theft toggle).
+# Mainline (since 2026-12-02): NO weights theft. USCHINA_THEFT=1 restores the V7 hazard below (the explorer's theft toggle).
 THEFT_ON = os.environ.get('USCHINA_THEFT', '') not in ('', '0')
 THEFT = dict(
     theft_rate=lambda r: float(np.exp(r.uniform(np.log(0.05), np.log(0.5)))),   # events/yr from 2027, before US AC

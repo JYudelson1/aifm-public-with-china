@@ -63,7 +63,7 @@ if os.path.exists('viz_mc.json.gz'):
             combos[cb + suffix] = ent
         return combos
     combos = build_combos(SS, M['combos'])
-    THEFT_HARD = ('none', 'partial', 'strong')   # every security level gets a theft-on twin; if the page outgrows 16 MB, drop sample paths first (Joey)
+    THEFT_HARD = ('none', 'partial', 'strong')   # every security level gets a theft-on twin; if the page outgrows 16 MB, drop sample paths first
     if os.path.exists('viz_mc_theft.json.gz'):
         Mt = json.load(gzip.open('viz_mc_theft.json.gz', 'rt')); SSt = Mt['samples']; assert len(SSt) == N
         cbt = [cb for cb in Mt['combos'] if cb.split('|')[1] in THEFT_HARD]
@@ -76,7 +76,7 @@ if os.path.exists('viz_mc.json.gz'):
     attr = dict(speed=[x['ted'] for x in S3], f=[x['leak']['algo_frac'] for x in S3],
                 S0=[x['leak']['S0'] for x in S3], cn=[x['leak']['cn_comp_2026'] for x in S3])
     NB = dict(speed=4, f=3, S0=2, cn=2)
-    FIXED_EDGES = dict(speed=[2028.0, 2029.0, 2031.0])   # finer at the fast end (Joey); others are quantiles
+    FIXED_EDGES = dict(speed=[2028.0, 2029.0, 2031.0])   # finer at the fast end; others are quantiles
     filt = {}
     for k, v in attr.items():
         v = np.asarray(v, float)

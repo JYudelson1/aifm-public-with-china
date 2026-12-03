@@ -16,7 +16,7 @@
    | 12 mo | 0% | 1% [1, 2] | 2% [1, 2] | 5% [4, 6] |
    | 24 mo | 3% [2, 3] | 7% [7, 8] | 8% [7, 9] | **23% [21, 24]** |
 
-   In the mainline, a 24-month pause at AC gives 23% if it pauses training only and 15% if it pauses all R&D. Removing the chip overhang makes no difference (12 mo at AC: 5% either way). The cost is concentrated in fast timelines: in worlds with TED-AI by 2029, 12 months at AC gives 14% and 24 months gives 60% (`LW_numbers.md` in the project files).
+   In the mainline, a 24-month pause at AC gives 23% if it pauses training only and 15% if it pauses all R&D. Removing the chip overhang makes no difference (12 mo at AC: 5% either way). The cost is concentrated in fast timelines: in worlds with TED-AI by 2029, 12 months at AC gives 14% and 24 months gives 60% (bucketed by no-policy US TED-AI date; the explorer's spread view has the same breakdown).
 4. **R&D caps:** ≤ 25% of compute costs nothing on P(China first) (but delays US TED-AI by ~1 yr median); ≤ 10% gives 6% [5, 7].
 5. **Security buys margin.** With everything public, idealized *full security* (f = 0, 90% distillation-data cut, +6 mo deploy delay) widens the lag from 7 [4, 32] to 23 [10, 74] months. In the mainline, the *hardening ramp* from 2027 widens it from 13 [5, 64] to 25 [12, 89]. Its cost to the US is ~0.5 months on TED-AI. Full security cuts the risk of a 24-month pause at AC from 23% to 4% [3, 5].
 6. **Within security, the algorithm-leak cut does most of the work.** With no weights theft, weights protection does nothing. In the mainline, the full package delays China's TED-AI by a median of 9.0 [0, 35.9] months. The algorithm-leak cut alone gives 2.0 [0, 35.0] (it carries the tail), the extra implementation delay alone gives 3.1, and the package minus the algorithm-leak cut gives 3.8.
@@ -83,7 +83,7 @@ n = 2068 calibrated worlds, each starting 2024.0. US public lead over China (mon
 - Intervals cover Monte Carlo sampling only, not prior or structural uncertainty.
 - Leak-channel priors are judgment calls that the history match only partly constrains.
 - AIFM structure: capability is cumulative effective compute dominated by recent runs, and compute is exogenous (no revenue feedback). This tilts toward pauses being cheap.
-- No weights theft in the mainline; with theft on, the costly cells rise by a few points (e.g. 24 mo at AC: 23% → 26%), see `LW_numbers.md` in the project files.
+- No weights theft in the mainline; with theft on, the costly cells rise by a few points (e.g. 24 mo at AC: 23% → 26%).
 - Unilateral US policy only. China never pauses, and responds only in the red team.
 
 ## Full tables
