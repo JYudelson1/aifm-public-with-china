@@ -1,4 +1,4 @@
-> **Fork note:** this fork adds [`uschina/`](uschina/): an analysis of the US–China AI lead under US pauses, slowdowns and security, built on the AI Futures Model. Everything outside that folder is the unmodified upstream AIFM. Not reviewed or endorsed by the AI Futures Project.
+> **Fork note:** this fork adds [`uschina/`](uschina/): an analysis of the US–China AI lead under US pauses, slowdowns and security, built on the AI Futures Model, and the companion to the LessWrong post [*Under fast timelines, it is much better to unilaterally pause now than in 12mo (for China Reasons)*](https://www.lesswrong.com/posts/TODO-ADD-LINK). Start with [`uschina/README.md`](uschina/README.md), the [interactive explorer](https://claude.ai/artifact/FEu4p4sQKFoDHd36mBAcyQ) and the [assumptions appendix](uschina/APPENDIX_assumptions.md). Everything outside that folder is the unmodified upstream AIFM. Not reviewed or endorsed by the AI Futures Project.
 
 # AI Futures Model
 
