@@ -9,6 +9,18 @@ stolen weights), plus:
                       lag(t)    = algo_lag + h * lag_add                    stolen algorithms take longer to use
                       S(t)     *= (1 - h*(1-q)) * (1 - 0.25*log10(1/(1 - h*c)))   counter-distillation: quality q, volume c
                       US inputs *= (1 - h*cost)                             security costs US productivity
+                    harden['start'] may also be 'pause': h stays 0 until pause number harden.get('pause_idx', 0)
+                    starts, then ramps at the same base rate 1/ramp (security investment starts with the pause).
+                    harden['pause_boost'] = (pre_AC, post_AC): while the US is paused, the ramp runs that many times
+                    faster (labs redirect staff and compute to security); back to 1/ramp after the pause.
+                    harden['ai_alpha'], harden['ai_cap']: 'ramp' is then the HUMAN-ONLY time to full, and the rate is
+                    multiplied by min(ai_cap, uplift^ai_alpha), uplift = the AIFM's AI software-R&D speedup at the US's
+                    current capability (so it freezes while the US is paused). pause_boost may be a scalar.
+                    harden['t_min'] = (pre_AC, post_AC): the fastest this package can plausibly go from none to full
+                    (yr). By default only REPORTED (o['harden']['feasible'] is False if the ramp ever ran faster); with
+                    harden['cap_rate']=True the ramp is slowed to that speed instead.
+                    harden['theft_e'] overrides theft_e (weights protection at full hardening); harden['theft_e_scale']
+                    multiplies it, so packages can differ.
   pauses          : list of pauses. Each: trigger (year | milestone), kind (training|full), overhang,
                     and EITHER dur (fixed) OR until_lead=M months with max_dur (lead-conditional: stay paused
                     while the US lead over China's held capability exceeds M months of US active time).
@@ -92,8 +104,23 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
     def h_of(t):
         if not hz:
             return 0.0
+        if h_stateful:
+            return hs['h']
         r = hz.get('ramp', 0.0)
         return float(np.clip((t - hz['start']) / r, 0.0, 1.0)) if r > 0 else float(t >= hz['start'])
+    # stateful ramp (pause-triggered, or speed-limited by t_min); the plain date ramp keeps its closed form above
+    h_stateful = bool(hz) and (hz.get('start') == 'pause' or hz.get('cap_rate', False) or bool(hz.get('ai_alpha'))
+                               or (bool(hz.get('pause_boost')) and len(pauses) > 0))
+    if hz and hz.get('ai_alpha'):
+        # AIFM's AI software-R&D uplift (ai_sw_progress_mult_ref_present_day), a pure function of capability
+        _upl_e = ref.get('uplift_map_e') if ref.get('uplift_map_e') is not None else ref['effective_compute']
+        _upl_u = ref.get('uplift_map_u') if ref.get('uplift_map_u') is not None else ref['uplift']
+        _upl_e, _upl_u = np.asarray(_upl_e, float), np.asarray(_upl_u, float)
+    hs = dict(h=0.0, t_on=None, h_end_pause=None, full_at=None, feasible=True, min_t_min=None)
+    if hz and 'theft_e' in hz:
+        theft_e = hz['theft_e']
+    if hz and 'theft_e_scale' in hz:
+        theft_e = theft_e * hz['theft_e_scale']   # e.g. partial security protects weights less than strong
     f_hard = max(hz.get('f_floor', 0.0), algo_frac * (1 - hz.get('e', 0.0))) if hz else algo_frac
     f_hard = min(f_hard, algo_frac)
 
@@ -110,7 +137,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
     _trng = np.random.default_rng(theft_seed) if theft_rate > 0 else None
     _stop_E = ms_raw.get(stop_at, None) if stop_at else None
     t = t0; tau = t0
-    keys = ('t', 'E_us', 'E_cn', 'E_held', 'RS_us', 'RS_cn', 'paused', 'f', 'S')
+    keys = ('t', 'E_us', 'E_cn', 'E_held', 'RS_us', 'RS_cn', 'paused', 'f', 'S', 'h')
     out = {k: [] for k in keys}
 
     def S_now(t, gap):
@@ -159,6 +186,44 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
                     kind_full |= p.get('kind', 'training') == 'full'
                     frozen_inputs |= not p.get('overhang', True)
                     ofrac = min(ofrac, float(p.get('overhang_frac', 1.0 if p.get('overhang', True) else 0.0)))
+        # ---- security ramp
+        if hz:
+            tmin = hz.get('t_min')
+            post_ac = E_us >= ms_raw.get('AC', np.inf)
+            tm = (tmin[1] if post_ac else tmin[0]) if tmin else None
+            in_pause = paused
+            if hz.get('start') == 'pause':
+                pp = pauses[hz.get('pause_idx', 0)] if len(pauses) > hz.get('pause_idx', 0) else None
+                on = pp is not None and pp['start'] is not None
+                if pp is not None and pp['end'] is not None and hs['h_end_pause'] is None:
+                    hs['h_end_pause'] = hs['h']
+            else:
+                on = t >= hz['start']
+            if on and hs['t_on'] is None:
+                hs['t_on'] = t
+            if h_stateful:
+                h = hs['h']
+                if on and hs['h'] < 1.0:
+                    r = hz.get('ramp', 0.0)
+                    rate = 1.0 / r if r > 0 else np.inf
+                    if hz.get('ai_alpha'):    # AI labor speeds security work: x min(cap, uplift(E_us)^alpha)
+                        upl = float(np.interp(E_us + ref['rebase_offset'], _upl_e, _upl_u))
+                        hs['boost'] = min(hz.get('ai_cap', np.inf), max(upl, 1.0) ** hz['ai_alpha'])
+                        rate *= hs['boost']
+                    pb = hz.get('pause_boost')
+                    if in_pause and pb:
+                        rate *= (pb if np.isscalar(pb) else (pb[1] if post_ac else pb[0]))
+                    if tm is not None:
+                        if rate > 1.0 / tm + 1e-9:
+                            if hz.get('cap_rate', False):
+                                rate = 1.0 / tm
+                            else:
+                                hs['feasible'] = False
+                    hs['h'] = min(1.0, hs['h'] + step * rate)
+            elif on and tm is not None and h < 1.0 and hz.get('ramp', 0.0) < tm - 1e-9:
+                hs['feasible'] = False
+            if hs['full_at'] is None and (hs['h'] if h_stateful else h) >= 1.0 - 1e-9:
+                hs['full_at'] = t
         # ---- US
         cost = h * hz.get('cost', 0.0) if hz else 0.0
         d_logE, dRS = _rhs(tau, E_us, RS_us, us_data(cost), P, RS_0)
@@ -213,7 +278,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         if distill_from_stolen:
             E_t = max(E_t, E_stolen)
         E_held_now, S_cur = held(E_cn, t, E_t)
-        for k, v in zip(keys, (t, E_us, E_cn, E_held_now, RS_us, RS_cn, paused, f_t, S_cur)):
+        for k, v in zip(keys, (t, E_us, E_cn, E_held_now, RS_us, RS_cn, paused, f_t, S_cur, h_of(t))):
             out[k].append(v)
         if _stop_E is not None and E_us >= _stop_E and E_held_now >= _stop_E:
             break
@@ -226,6 +291,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
     o['ms_raw'] = ms_raw; o['thefts'] = theft_log; o['anchor'] = ref['anchor_progress_rate']
     o['pauses'] = [(p['start'], (p['end'] if p['end'] is not None else (t if p['start'] is not None else None))) for p in pauses]
     o['pause_start'] = pauses[0]['start'] if pauses else None
+    o['harden'] = dict(t_on=hs['t_on'], h_end_pause=hs['h_end_pause'], full_at=hs['full_at'], feasible=hs['feasible']) if hz else None
     o['milestones'] = {}
     for name in ('AC', 'SAR-level-experiment-selection-skill', 'TED-AI', 'ASI'):
         lv = ms_raw.get(name, np.inf)
