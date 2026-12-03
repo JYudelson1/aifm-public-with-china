@@ -103,7 +103,22 @@ The AIFM is calibrated to US-only trends (time horizons, ECI, uplift). It has no
 
 Every other parameter is within ±0.06 of 0.50. So the excluded worlds are the ones where AI research taste and uplift grow slowly: slow takeoffs, not just late starts.
 
-**Which way this tilts.** In the slowest accepted worlds (US TED-AI 2031+), P(China first) is at or near 0% for every calendar-date pause and at most 16% for 24 months at AC (the LW post's timeline-bucket tables). If the excluded worlds behave like those, adding them back (2,068 → ~2,640 worlds) would pull the all-worlds P(China first) down: calendar-date pauses by up to ~22% of their value (if the slow worlds sit at 0%), and AC pauses by less. The fast-timeline numbers wouldn't change. That's a guess until they're run. The post's fast-timeline claims don't depend on them.
+**Where they actually land.** Running the 574 draws through the plain AIFM to 2200 (AIFM reference runs only, no China simulation; 3 hit AIFM assertion errors, so n = 571):
+
+| | reached by 2200 | 10th pct | 25th | median | 75th |
+|---|---|---|---|---|---|
+| US AC | 518 (91%) | 2028.3 | 2030.6 | 2043.4 | 2060.8 |
+| US TED-AI | 424 (74%) | 2048.0 | 2053.8 | 2071.9 | never |
+
+Share reaching TED-AI by 2050 / 2060 / 2075 / 2100: 16% / 37% / 53% / 65%. 147 (26%) never reach it by 2200.
+
+They split into two kinds:
+- **Early AC, then a long stall (300 worlds).** AC arrives before 2045, often soon (121 have AC before 2030), but TED-AI takes decades. Median TED-AI is ~2076 for those with AC before 2030, and 39 of those 121 never reach it. Research taste climbs so slowly with capability that the step from AC to TED-AI stretches out.
+- **Everything late (271 worlds).** AC after 2045 (218) or never (53).
+
+So "slow worlds" mostly means slow AC → TED-AI, not slow AC. (Script `slow_worlds.py`; per-world dates in `slow_worlds_2200.json`.)
+
+**Which way this tilts.** Not obvious. In the slowest *accepted* worlds (US TED-AI 2031+), P(China first) is at or near 0% for calendar-date pauses and at most 16% for 24 months at AC (the LW post's timeline-bucket tables). But the early-AC-then-stall worlds are a different regime from anything in the accepted set. The US would hold AC-level models for decades. Under the mainline deploy cap, China's distillation teacher would sit at AC for that whole time, while China's own compute keeps growing. Whether China gets to TED-AI first there depends on how our leak channels behave over decades, which nothing in the calibration tests. We haven't run our model on them, so they're excluded rather than guessed at. Every headline P(China first) is conditional on the US reaching TED-AI by 2045 (about 69% of the AIFM's draws). The post's fast-timeline claims don't depend on this.
 
 ---
 
