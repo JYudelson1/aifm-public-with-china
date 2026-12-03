@@ -56,7 +56,7 @@
 | 3.2 | Compute trend | China's share changes by U(−0.12, 0) OOM/yr from 2024 | Evidence (Epoch: China's share of new compute fell ~16% → ~10% over 2023–26), loosely | pro-pause (China can't scale up; see red-team erosion §9) | `mc3.py:30`; `china_v4.py:81` |
 | 3.3 | Compute *shape* | China's series has the **same shape** as the US's (same training / experiment / inference mix, same growth path apart from the trend) | Guess | ? | `race.py:79-85` |
 | 3.4 | Research labor | **0.5 × the US leader's** human labor, fixed (not drawn) | Guess | low load | `china_v4.py:43` default `cn_lab=0.5`, not overridden in `mc3.py` |
-| 3.5 | Response to US policy | **None in the mainline.** China never pauses, never surges compute, never escalates. Only the red team adds a compute surge during US pauses (§9) | Guess (scope choice; Joey: unilateral US policy only) | **pro-pause** (the biggest one; see §9 results) | `china_v4.py:49-50` defaults 0 |
+| 3.5 | Response to US policy | **None in the mainline.** China never pauses, never surges compute, never escalates. Only the red team adds a compute surge during US pauses (§9) | Guess (scope choice: unilateral US policy only) | **pro-pause** (the biggest one; see §9 results) | `china_v4.py:49-50` defaults 0 |
 
 ---
 
@@ -103,7 +103,7 @@ The AIFM is calibrated to US-only trends (time horizons, ECI, uplift). It has no
 
 Every other parameter is within ±0.06 of 0.50. So the excluded worlds are the ones where AI research taste and uplift grow slowly: slow takeoffs, not just late starts.
 
-**Which way this tilts.** In the slowest accepted worlds (US TED-AI 2031+), P(China first) is at or near 0% for every calendar-date pause and at most 16% for 24 months at AC (`LW_numbers.md`). If the excluded worlds behave like those, adding them back (2,068 → ~2,640 worlds) would pull the all-worlds P(China first) down: calendar-date pauses by up to ~22% of their value (if the slow worlds sit at 0%), and AC pauses by less. The fast-timeline numbers wouldn't change. That's a guess until they're run. The post's fast-timeline claims don't depend on them.
+**Which way this tilts.** In the slowest accepted worlds (US TED-AI 2031+), P(China first) is at or near 0% for every calendar-date pause and at most 16% for 24 months at AC (the LW post's timeline-bucket tables). If the excluded worlds behave like those, adding them back (2,068 → ~2,640 worlds) would pull the all-worlds P(China first) down: calendar-date pauses by up to ~22% of their value (if the slow worlds sit at 0%), and AC pauses by less. The fast-timeline numbers wouldn't change. That's a guess until they're run. The post's fast-timeline claims don't depend on them.
 
 ---
 
@@ -133,7 +133,7 @@ The AIFM has no notion of one project learning from another, except the Plan A c
 | 5b.5 | Deploy lag (US internal → public) | U(0, 3) months | Guess | `mc3.py:25` |
 | 5b.6 | Access + student-training lag | U(1, 3) months | Evidence, thin (CNAS: MiniMax retargeted a new Claude model within 24 h; student training 1–3 mo is a guess) | `mc3.py:24` |
 | 5b.7 | Counter-distillation | Cutting a fraction c of harvested data multiplies S by 1 − 0.25·log10(1/(1 − c)). **A 90% cut only removes 25% of S** | Evidence (IFP's log-data rule) | `china_v4.py:121` |
-| 5b.8 | No compounding | Distilled capability raises China's held level and its research automation (2.5) but **never becomes China's own training base** | Guess. Joey's call (2026-12-01): re-distilling the same teacher saturates at S; real know-how leaks are already in f | pro-pause (under-credits distillation, per `README.md` open questions) |
+| 5b.8 | No compounding | Distilled capability raises China's held level and its research automation (2.5) but **never becomes China's own training base** | Guess. Rationale: re-distilling the same teacher saturates at S; real know-how leaks are already in f | pro-pause (under-credits distillation, per `README.md` open questions) |
 | 5b.9 | During a pause | The teacher freezes with the US frontier. China's held level converges toward the frozen teacher, so **China's pace falls during a US pause**. This is the mechanism behind the "pausing slows China" number (0.68× in 2027) | follows from 5b.1 | `china_v4.py:165-166`, `:212-215` |
 | 5b.10 | Benchmarks vs R&D capability | ECI-style capability ≈ AIFM `logE`. Evidence suggests distillation narrows benchmarks more than agentic horizons, so S for R&D-relevant capability may be at the low end | Guess | — |
 
@@ -141,11 +141,11 @@ The AIFM has no notion of one project learning from another, except the Plan A c
 
 | # | Item | Ours | Anchor | Code |
 |---|---|---|---|---|
-| 5c.1 | Status | **Mainline: no weights theft** (Joey, 2026-12-02). Available only as the explorer's spread-view toggle (`USCHINA_THEFT=1`, data in `mc3_theft.json`). The AIFM has nothing like it. Plan A's `frac_stolen` is an algorithm siphon, not weights theft | Guess (unanchored) | `mc3.py:55-62`, `:126`; `viz_mc.py:19`, `:37-40` |
+| 5c.1 | Status | **Mainline: no weights theft.** Available only as the explorer's spread-view toggle (`USCHINA_THEFT=1`, data in `mc3_theft.json`). The AIFM has nothing like it. Plan A's `frac_stolen` is an algorithm siphon, not weights theft | Guess (unanchored) | `mc3.py:55-62`, `:126`; `viz_mc.py:19`, `:37-40` |
 | 5c.2 | When on: hazard | Poisson events from 2027 at λ ~ log-U(0.05, 0.5)/yr, × U(2, 5) once the US has AC, × (1 − h·e_w) as hardening ramps (e_w ~ U(0.6, 0.98); red team U(0.3, 0.8)). Common random numbers so policies in a world share their luck | Guess | `mc3.py:58-62`; `china_v4.py:186-191` |
-| 5c.3 | When on: effect | China holds the stolen model, runs its research at that model's automation level, and continues training from it (`E_cn = max(E_cn, E_stolen)`) | Guess (structure; Joey approved) | `china_v4.py:193-194` |
-| 5c.4 | Size | With theft on, costly cells rise a few points (24 mo at AC: 23% → 26%; 12 mo at AC in fast worlds: 14% → 20%) | — | `docs/RESULTS.md` caveats; `LW_numbers.md` |
-| 5c.5 | **Not implemented yet** | Joey's stated preference: if theft is modeled, its hazard should depend on the US–China capability gap. Today it depends on the calendar, US AC, and hardening only | open | — |
+| 5c.3 | When on: effect | China holds the stolen model, runs its research at that model's automation level, and continues training from it (`E_cn = max(E_cn, E_stolen)`) | Guess (structure) | `china_v4.py:193-194` |
+| 5c.4 | Size | With theft on, costly cells rise a few points (24 mo at AC: 23% → 26%; 12 mo at AC in fast worlds: 14% → 20%) | — | `docs/RESULTS.md` caveats; the LW post's timeline-bucket tables |
+| 5c.5 | **Not implemented yet** | A better design: if theft is modeled, its hazard should depend on the US–China capability gap. Today it depends on the calendar, US AC, and hardening only | open | — |
 
 ### 5d. Leak priors and joint identification
 
@@ -160,9 +160,9 @@ The AIFM has no internal-vs-public distinction. Here deployment matters only as 
 | # | Setting | What it means | Used in | Anchor | Code |
 |---|---|---|---|---|---|
 | 6.1 | **Everything public** | Teacher = the US internal frontier, `deploy_lag` + `access_lag` late | mc3 pause grid, R&D caps, idealized full security, **the LW post's main pause table**, backcast, calibration history | Guess | `mc3.py` (no `deploy_cap`) |
-| 6.2 | **Mainline: nothing above AC is deployed** | Teacher capped at the AC level forever (`deploy_cap='AC'`) | mc4 (hardening, lead-burn), red team, security decomposition, explorer `capAC` | Guess (Joey's mainline) | `china_v4.py:63`, `:132-133`; `mc4.py:50`; `mc_redteam.py` (all runs); `mc_security.py:45` |
+| 6.2 | **Mainline: nothing above AC is deployed** | Teacher capped at the AC level forever (`deploy_cap='AC'`) | mc4 (hardening, lead-burn), red team, security decomposition, explorer `capAC` | Guess (chosen as the mainline) | `china_v4.py:63`, `:132-133`; `mc4.py:50`; `mc_redteam.py` (all runs); `mc_security.py:45` |
 
-Without hardening, the two settings give the same P(China first) to within a point in the explorer's runs (`LW_numbers.md`). They differ in China's lag at TED-AI (no policy: 7 mo public vs 13 mo mainline).
+Without hardening, the two settings give the same P(China first) to within a point in the explorer's runs. They differ in China's lag at TED-AI (no policy: 7 mo public vs 13 mo mainline).
 
 ---
 
@@ -185,7 +185,7 @@ All policies are **unilateral** and start no earlier than 2027.0 (except idealiz
 
 ## 8. Security hardening ramp
 
-**Being reworked in another thread** to be pause-triggered. Today it's this:
+**Planned change:** a pause-triggered ramp is under consideration. Today it's this:
 
 | # | Item | Ours | Anchor | Code |
 |---|---|---|---|---|
@@ -198,7 +198,7 @@ All policies are **unilateral** and start no earlier than 2027.0 (except idealiz
 | 8.7 | Priors, baseline (mc4, per world) | ramp U(1, 3) yr; e U(0.5, 0.95); floor U(0.1, 0.4); +lag U(3, 12) mo; q U(0.5, 0.9); c U(0.5, 0.95); cost U(0, 10%) | Guess (all) | `mc4.py:11-19` |
 | 8.8 | Explorer settings | Fixed sets, same in every world, ramp 2 yr from 2027. partial: e 0.6, floor 0.2, +6 mo, q 0.8, c 0.7, cost 3%. strong: e 0.9, floor 0.1, +9 mo, q 0.6, c 0.9, cost 5% | Guess | `viz_grid.py:14-16` |
 
-Detail and worked values: `v5-results/hardening_ramp.md` in the project files.
+The explorer's fixed settings (8.8) give concrete end states for the ramp.
 
 ---
 
@@ -224,7 +224,7 @@ Nothing in the red team switches on before 2027, so the calibration is unchanged
 | 10.1 | **P(China first)** | China's held capability crosses the TED-AI threshold before the US does, horizon 2045 (explorer: 2040). Monte Carlo 90% intervals (Wilson; paired bootstrap for differences) cover sampling error only | — | `analysis_v5.py:13`; `mc3.py:144` |
 | 10.2 | Lag at TED-AI | Months from US TED-AI to China TED-AI (negative = China first) | — | `mc3.py:144-147` |
 | 10.3 | Lead in months | How long ago, in **US active time** (paused time excluded), the US had China's current held capability. Calendar "years behind" would inflate during a pause | Guess (definition) | `china_inputs.py:166-183` |
-| 10.4 | Timeline buckets (LW post) | US no-policy TED-AI < 2028 / 2028–29 / 2029–31 / 2031+ | — | `lw_side.py` (project files) |
+| 10.4 | Timeline buckets (LW post) | US no-policy TED-AI < 2028 / 2028–29 / 2029–31 / 2031+ | — | LW post analysis (from `mc3.json`) |
 
 ---
 
