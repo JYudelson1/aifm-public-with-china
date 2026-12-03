@@ -15,7 +15,13 @@ for _tn, _tr in (('2027', 2027.0), ('Jul2027', 2027.5), ('Jan2028', 2028.0), ('A
     for _d in (6, 12, 24):
         POL.setdefault(f'pause{_d}_{_tn}', _PZ(_tr, _d / 12))
 FULL_DEPLOY = os.environ.get('VIZ_FULL_DEPLOY', 'capAC').split(',')   # deployments that get the full pause grid
-COMBOS = [c for c in itertools.product(vg.DEPLOY, vg.HARD, POL) if c[2] in vg.POL or c[0] in FULL_DEPLOY]
+# only canonical runs (vg.canon: e.g. 'starts at a pause' with no pause = very little security, so it is not rerun)
+COMBOS = [c for c in itertools.product(vg.DEPLOY, vg.HARD, POL) if (c[2] in vg.POL or c[0] in FULL_DEPLOY)
+          and vg.canon(c[1], POL[c[2]]) == c[1]]
+# VIZ_TRIM=1: the theft-on twin and the frontier-public deployment get only today's levels plus the x4 versions
+if os.environ.get('VIZ_TRIM', '') not in ('', '0'):
+    _theft = os.environ.get('USCHINA_THEFT', '') not in ('', '0')
+    COMBOS = [c for c in COMBOS if not ((_theft or c[0] == 'public') and '_pause' in c[1])]
 THEFT = os.environ.get('USCHINA_THEFT', '') not in ('', '0')   # theft-on twin for the explorer toggle
 _SH = {}
 def _winit(d, c): _SH['dists'], _SH['corr'] = d, c

@@ -12,7 +12,9 @@ stolen weights), plus:
                     harden['start'] may also be 'pause': h stays 0 until pause number harden.get('pause_idx', 0)
                     starts, then ramps at the same base rate 1/ramp (security investment starts with the pause).
                     harden['pause_boost'] = (pre_AC, post_AC): while the US is paused, the ramp runs that many times
-                    faster (labs redirect staff and compute to security); back to 1/ramp after the pause.
+                    faster (labs redirect staff and compute to security); back to 1/ramp after the pause. Under an
+                    R&D cap (from its start, for good) the speed-up is 1 + (M - 1) x share of R&D compute removed
+                    (harden['rdcap_boost']=False turns that off).
                     harden['ai_alpha'], harden['ai_cap']: 'ramp' is then the HUMAN-ONLY time to full, and the rate is
                     multiplied by min(ai_cap, uplift^ai_alpha), uplift = the AIFM's AI software-R&D speedup at the US's
                     current capability (so it freezes while the US is paused). pause_boost may be a scalar.
@@ -110,7 +112,11 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         return float(np.clip((t - hz['start']) / r, 0.0, 1.0)) if r > 0 else float(t >= hz['start'])
     # stateful ramp (pause-triggered, or speed-limited by t_min); the plain date ramp keeps its closed form above
     h_stateful = bool(hz) and (hz.get('start') == 'pause' or hz.get('cap_rate', False) or bool(hz.get('ai_alpha'))
-                               or (bool(hz.get('pause_boost')) and len(pauses) > 0))
+                               or (bool(hz.get('pause_boost')) and (len(pauses) > 0 or rd_cap is not None)))
+    _rd_removed = 0.0
+    if rd_cap is not None:
+        from race import BASE_RD_SHARE
+        _rd_removed = 1.0 - (rd_cap['mult'] if rd_cap.get('mult') is not None else min(rd_cap['share'] / BASE_RD_SHARE, 1.0))
     if hz and hz.get('ai_alpha'):
         # AIFM's AI software-R&D uplift (ai_sw_progress_mult_ref_present_day), a pure function of capability
         _upl_e = ref.get('uplift_map_e') if ref.get('uplift_map_e') is not None else ref['effective_compute']
@@ -211,8 +217,13 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
                         hs['boost'] = min(hz.get('ai_cap', np.inf), max(upl, 1.0) ** hz['ai_alpha'])
                         rate *= hs['boost']
                     pb = hz.get('pause_boost')
-                    if in_pause and pb:
-                        rate *= (pb if np.isscalar(pb) else (pb[1] if post_ac else pb[0]))
+                    if pb:
+                        m_full = pb if np.isscalar(pb) else (pb[1] if post_ac else pb[0])
+                        m = m_full if in_pause else 1.0
+                        if rd_cap is not None and t >= rd_cap['start'] and hz.get('rdcap_boost', True):
+                            # an R&D cap frees part of the effort too: 1 + (M - 1) x share of R&D compute removed
+                            m = max(m, 1.0 + (m_full - 1.0) * _rd_removed)
+                        rate *= m
                     if tm is not None:
                         if rate > 1.0 / tm + 1e-9:
                             if hz.get('cap_rate', False):

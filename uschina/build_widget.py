@@ -21,6 +21,7 @@ for k, r in D['runs'].items():
     runs[k] = [idx_us[eu], idx_cn[ec], r['pauses']]
 axes = {k: [str(v) for v in vals] for k, vals in D['axes'].items()}
 axes['theft'] = ['off', 'on']
+axes['pboost'] = ['on', 'off']   # pauses / R&D caps speed up security x4 (folded into the run key as '_x4')
 _grid = [f'pause{d}_{t}' for t in ('2027', 'Jul2027', 'Jan2028', 'AC') for d in (6, 12, 24)]
 axes['policy'] = list(dict.fromkeys(['none'] + _grid + [p for p in axes['policy'] if p not in _grid]))   # spread view only: no-theft mainline (viz_mc.json.gz) vs weights theft on (viz_mc_theft.json.gz)
 # ---- uncertainty cloud from viz_mc.json
@@ -63,10 +64,9 @@ if os.path.exists('viz_mc.json.gz'):
             combos[cb + suffix] = ent
         return combos
     combos = build_combos(SS, M['combos'])
-    THEFT_HARD = ('none', 'partial', 'strong')   # every security level gets a theft-on twin; if the page outgrows 16 MB, drop sample paths first (Joey)
-    if os.path.exists('viz_mc_theft.json.gz'):
+    if os.path.exists('viz_mc_theft.json.gz'):   # every security level that was run gets a theft-on twin
         Mt = json.load(gzip.open('viz_mc_theft.json.gz', 'rt')); SSt = Mt['samples']; assert len(SSt) == N
-        cbt = [cb for cb in Mt['combos'] if cb.split('|')[1] in THEFT_HARD]
+        cbt = list(Mt['combos'])
         combos.update(build_combos(SSt, cbt, '|theft'))
     else:
         SSt, cbt = None, []
@@ -100,17 +100,24 @@ if os.path.exists('viz_mc.json.gz'):
     LVa = np.array([SS[j]['_lv']['ac'] for j in range(N)], float)
     LVs = np.array([np.nan if SS[j]['_lv']['asi'] is None else SS[j]['_lv']['asi'] for j in range(N)], float)
     lv_rel = dict(ac=enc8([[v * 5 for v in LVa]]), asi=enc8([[None if not np.isfinite(v) else v * 5 for v in LVs]]))
-    # Split the spread-view runs into one file per deployment × theft setting (each under the 16 MB artifact file limit);
-    # the page fetches them on first use.
+    # Split the spread-view runs into one file per deployment × theft × security group (each under the 16 MB artifact
+    # file limit); the page fetches them on first use (widget_template.html fgroup() mirrors grp()).
+    def grp(k):
+        hd = k.split('|')[1]
+        return 'pause' if '_pause' in hd else ('x4' if hd.endswith('_x4') else 'now')
     os.makedirs('widget/data', exist_ok=True)
+    for old_f in os.listdir('widget/data'):
+        if old_f.startswith('mc_') and old_f.endswith('.json'): os.remove('widget/data/' + old_f)
     files = {}
     for dep in sorted({k.split('|')[0] for k in combos}):
         for th in ('off', 'on'):
-            part = {k: v for k, v in combos.items() if k.split('|')[0] == dep and (k.endswith('|theft') == (th == 'on'))}
-            if not part: continue
-            fn = f'data/mc_{dep}_{th}.json'; txt = json.dumps(part, separators=(',', ':'))
-            open('widget/' + fn, 'w').write(txt); files[f'{dep}|{th}'] = fn
-            print('spread data', fn, len(part), 'combos', len(txt) // 1024, 'KB')
+            for g in ('now', 'x4', 'pause'):
+                part = {k: v for k, v in combos.items() if k.split('|')[0] == dep and (k.endswith('|theft') == (th == 'on')) and grp(k) == g}
+                if not part: continue
+                fn = f'data/mc_{dep}_{th}_{g}.json'; txt = json.dumps(part, separators=(',', ':'))
+                assert len(txt) < 15.5e6, (fn, len(txt))
+                open('widget/' + fn, 'w').write(txt); files[f'{dep}|{th}|{g}'] = fn
+                print('spread data', fn, len(part), 'combos', len(txt) // 1024, 'KB')
     mc = dict(levels=LV, n=N, combos={}, keys=sorted(combos), files=files, filt=filt, nt=len(M['t']), lv=lv_rel, eci=dict(k=[round(float(v), 2) for v in KE], ppp=[round(float(v), 3) for v in PPP]))
 from observed_lead import observed_leads
 obs26 = float(np.mean([o['lead'] for o in observed_leads([2026.0, 2026.25, 2026.5, 2026.75])]))
