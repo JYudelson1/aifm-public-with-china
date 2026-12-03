@@ -1,5 +1,5 @@
 """Design prototype (2026-12-03): rate-based security ramp examples. Rate = (1/base human-only years) x min(cap, AIFM AI-R&D uplift^alpha) x pause speed-up while paused.
-Not wired into the explorer yet; pending Joey's OK on the defaults. Writes figures/security_ramp_examples.png."""
+Writes figures/security_ramp_examples.png."""
 import sys, json, numpy as np
 sys.path.insert(0,'.')
 from _ramp_worlds import *

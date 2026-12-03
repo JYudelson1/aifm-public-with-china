@@ -11,13 +11,13 @@ WORLDS = {'vfast': 906, 'faster': 13, 'fast': 2097, 'median': None, 'slower': 12
 F = [0.1, 0.3, 0.5, 0.7, 0.9]
 S0 = [0.3, 0.5]
 DEPLOY = ['public', 'capAC']
-# ---- US security (rate-based ramp, Joey 2026-12-03; design: docs/SECURITY_RAMP.md)
+# ---- US security (rate-based ramp; design: docs/SECURITY_RAMP.md)
 # End states (h = 1) are the old explorer partial / strong packages.
 SEC_END = {'partial': dict(e=0.6, f_floor=0.2, lag_add=0.5, q=0.8, c=0.7, cost=0.03),
            'strong': dict(e=0.9, f_floor=0.1, lag_add=0.75, q=0.6, c=0.9, cost=0.05)}
-SEC_BASE = {'partial': 2.0, 'strong': 4.0}   # human-only years from very little (current) to the full package [NEW-param, Joey]
+SEC_BASE = {'partial': 2.0, 'strong': 4.0}   # human-only years from very little (current) to the full package [NEW-param]
 AI_ALPHA, AI_CAP = 0.5, 5.0                   # rate x min(5, AIFM AI-R&D uplift^0.5) [NEW-param]
-PAUSE_BOOST = 4.0                             # x4 while paused; R&D caps: 1 + 3 x share of R&D compute removed [NEW-param, Joey]
+PAUSE_BOOST = 4.0                             # x4 while paused; R&D caps: 1 + 3 x share of R&D compute removed [NEW-param]
 THEFT_E_SCALE = {'partial': 0.6, 'strong': 1.0}   # weights protection at full strength, x the world's drawn e_w (theft toggle only)
 HARD = {'none': None}
 for _lv in ('partial', 'strong'):
