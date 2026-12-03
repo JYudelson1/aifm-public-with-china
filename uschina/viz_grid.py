@@ -1,5 +1,5 @@
 """Precompute the grid of model runs behind the interactive widget (viz_data.json)."""
-import json, itertools, numpy as np, multiprocessing as mp
+import json, os, itertools, numpy as np, multiprocessing as mp
 from china_v4 import simulate3
 import nk, nk_mc
 from race import load_reference
@@ -22,13 +22,13 @@ THEFT_E_SCALE = {'partial': 0.6, 'strong': 1.0}   # weights protection at full s
 HARD = {'none': None}
 for _lv in ('partial', 'strong'):
     for _ap in (False, True):
-        for _x4 in (False, True):
+        for _x4 in ((True,) if _ap else (False, True)):   # 'only during a pause' always builds at the boosted rate
             _h = dict(SEC_END[_lv], start=('pause' if _ap else 2027.0), ramp=SEC_BASE[_lv], ai_alpha=AI_ALPHA, ai_cap=AI_CAP,
                       theft_e_scale=THEFT_E_SCALE[_lv])
             if _x4:
                 _h['pause_boost'] = PAUSE_BOOST
             HARD[_lv + ('_pause' if _ap else '') + ('_x4' if _x4 else '')] = _h
-SEC_LEVELS = ['none', 'partial', 'strong', 'partial_pause', 'strong_pause']   # what the page offers (x4 is a separate toggle)
+SEC_LEVELS = ['none', 'partial', 'strong']   # what the page offers; its pause toggle picks off (lv) / boost (lv_x4) / only during a pause (lv_pause_x4)
 
 
 def canon(hd, spec):
@@ -96,7 +96,7 @@ def run(key):
 if __name__ == '__main__':
     dc = nk_mc.load_dists()
     keys = [k for k in itertools.product(WORLDS, F, S0, DEPLOY, HARD, CN, POL) if canon(k[4], POL[k[6]]) == k[4]]
-    with mp.Pool(4, initializer=_init, initargs=(dc,)) as pool:
+    with mp.Pool(int(os.environ.get('NPROC', 4)), initializer=_init, initargs=(dc,)) as pool:
         R = dict(pool.map(run, keys, chunksize=8))
     _init(dc)
     meta = {}

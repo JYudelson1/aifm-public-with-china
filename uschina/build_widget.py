@@ -21,7 +21,7 @@ for k, r in D['runs'].items():
     runs[k] = [idx_us[eu], idx_cn[ec], r['pauses']]
 axes = {k: [str(v) for v in vals] for k, vals in D['axes'].items()}
 axes['theft'] = ['off', 'on']
-axes['pboost'] = ['on', 'off']   # pauses / R&D caps speed up security x4 (folded into the run key as '_x4')
+axes['pmode'] = ['off', 'boost', 'only']   # security during pauses / R&D caps; folded into the run key (widget_template.html effHd)
 _grid = [f'pause{d}_{t}' for t in ('2027', 'Jul2027', 'Jan2028', 'AC') for d in (6, 12, 24)]
 axes['policy'] = list(dict.fromkeys(['none'] + _grid + [p for p in axes['policy'] if p not in _grid]))   # spread view only: no-theft mainline (viz_mc.json.gz) vs weights theft on (viz_mc_theft.json.gz)
 # ---- uncertainty cloud from viz_mc.json

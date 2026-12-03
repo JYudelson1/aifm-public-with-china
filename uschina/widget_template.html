@@ -125,9 +125,8 @@ const LABELS = {
   f: ['Algorithm leak: share of US software gains China gets', null],
   S0: ['Distillation: share of gap to deployed US model', null],
   deploy: ['US deployment', {public: 'frontier public', capAC: 'nothing above AC public'}],
-  harden: ['US security', {none: 'very little (current)', partial: 'partial, from now', strong: 'strong, from now',
-    partial_pause: 'partial, starting when a pause starts', strong_pause: 'strong, starting when a pause starts'}],
-  pboost: ['Pauses and R&D caps speed up security work', {on: 'yes, 4× (default)', off: 'no'}],
+  harden: ['US security target', {none: 'very little (current)', partial: 'partial', strong: 'strong'}],
+  pmode: ['Security work during pauses and R&D caps', {off: 'no extra effort', boost: '4× faster (default)', only: 'only starts at a pause or cap, then 4×'}],
   cn: ['China compute vs US leader', {'0.05': '5%', '0.12': '12%'}],
   theft: ['US model weights can be stolen (spread view)', {off: 'no (default)', on: 'yes: random thefts from 2027, more likely after AC'}],
   policy: ['US policy (the full grid of pause starts × lengths is in the spread view; one world has 12 mo in 2027 and 12 or 24 mo at AC)', {none: 'none',
@@ -137,7 +136,7 @@ const LABELS = {
     pause6_AC: 'pause 6 mo at AC', pause12_AC: 'pause 12 mo at AC', pause24_AC: 'pause 24 mo at AC',
     leadburn_AC: 'pause at AC while lead > 3 mo', rd25: 'R&D ≤ 25% of compute', rd10: 'R&D ≤ 10% of compute'}],
 };
-const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', pboost: 'on', cn: '0.12', theft: 'off', policy: 'none'};
+const DEFAULT = {world: 'median', f: '0.5', S0: '0.5', deploy: 'capAC', harden: 'none', pmode: 'boost', cn: '0.12', theft: 'off', policy: 'none'};
 const state = Object.assign({}, DEFAULT);
 let unit = 'mo', ci = 80, sp = 0, view = 'one', capu = 'eci';
 const wstate = {speed: 'any', f: 'any', S0: 'any', cn: 'any'};
@@ -163,7 +162,7 @@ function canon(hd, pol) {
   if (x4 && !(isPause || isCap)) x4 = false;
   return lv + (ap ? '_pause' : '') + (x4 ? '_x4' : '');
 }
-const effHd = s => canon(s.harden === 'none' ? 'none' : s.harden + (s.pboost === 'on' ? '_x4' : ''), s.policy);
+const effHd = s => canon(s.harden === 'none' ? 'none' : s.harden + ({off: '', boost: '_x4', only: '_pause_x4'})[s.pmode], s.policy);
 function runKey(s) { return [s.world, s.f, s.S0, s.deploy, effHd(s), s.cn, s.policy].join('|'); }
 function getRun(s) {
   const r = DATA.runs[runKey(s)]; if (!r) return null;
@@ -525,7 +524,7 @@ function renderOne() {
 // notes
 const hd = DATA.hard;
 document.getElementById('notes').innerHTML = `
-  <div><b>What the knobs mean.</b> <i>Algorithm leak</i>: China's research stock gains that share of every US software gain, about 4 months after the US (the AI Futures Project's Plan A theft mechanism). <i>Distillation</i>: China's usable capability is its own level plus that share of the gap to the US's publicly deployed model (IFP-style); "nothing above AC public" caps that teacher at Automated Coder. <i>Security</i> moves each lever from today's level toward a full package: partial closes ${Math.round(hd.end.partial.e*100)}% of the stealable algorithm leak (floor ${hd.end.partial.f_floor}), adds ${Math.round(hd.end.partial.lag_add*12)} mo delay, cuts distillation quality to ${Math.round(hd.end.partial.q*100)}% and harvested data by ${Math.round(hd.end.partial.c*100)}%, at ${Math.round(hd.end.partial.cost*100)}% of US inputs; strong: ${Math.round(hd.end.strong.e*100)}%, floor ${hd.end.strong.f_floor}, +${Math.round(hd.end.strong.lag_add*12)} mo, ${Math.round(hd.end.strong.q*100)}%, ${Math.round(hd.end.strong.c*100)}%, ${Math.round(hd.end.strong.cost*100)}%. With human effort alone it takes ${hd.base.partial} yr to reach partial and ${hd.base.strong} yr to reach strong; AI speeds the work by √ of the model's AI R&amp;D speedup (at most ${hd.ai_cap}×). "From now" starts in Jan 2027; "starting when a pause starts" does nothing until the US pauses. With the speed-up on, security work goes ${hd.pause_boost}× faster while the US is paused, and 1 + ${hd.pause_boost - 1} × (share of R&amp;D compute removed) faster under an R&amp;D cap. If weights can be stolen, full strong security removes the world's drawn share of the theft risk, and full partial ${Math.round(hd.theft_e_scale.partial*100)}% of that share.</div>
+  <div><b>What the knobs mean.</b> <i>Algorithm leak</i>: China's research stock gains that share of every US software gain, about 4 months after the US (the AI Futures Project's Plan A theft mechanism). <i>Distillation</i>: China's usable capability is its own level plus that share of the gap to the US's publicly deployed model (IFP-style); "nothing above AC public" caps that teacher at Automated Coder. <i>Security</i> moves each lever from today's level toward a full package: partial closes ${Math.round(hd.end.partial.e*100)}% of the stealable algorithm leak (floor ${hd.end.partial.f_floor}), adds ${Math.round(hd.end.partial.lag_add*12)} mo delay, cuts distillation quality to ${Math.round(hd.end.partial.q*100)}% and harvested data by ${Math.round(hd.end.partial.c*100)}%, at ${Math.round(hd.end.partial.cost*100)}% of US inputs; strong: ${Math.round(hd.end.strong.e*100)}%, floor ${hd.end.strong.f_floor}, +${Math.round(hd.end.strong.lag_add*12)} mo, ${Math.round(hd.end.strong.q*100)}%, ${Math.round(hd.end.strong.c*100)}%, ${Math.round(hd.end.strong.cost*100)}%. With human effort alone it takes ${hd.base.partial} yr to reach partial and ${hd.base.strong} yr to reach strong; AI speeds the work by √ of the model's AI R&amp;D speedup (at most ${hd.ai_cap}×). Work starts in Jan 2027. "4× faster": security work goes ${hd.pause_boost}× faster while the US is paused, and 1 + ${hd.pause_boost - 1} × (share of R&amp;D compute removed) faster under an R&amp;D cap. "Only starts at a pause or cap": nothing happens until the US pauses or caps R&amp;D, then the work goes at that boosted rate (with no pause or cap, security stays at today's level). If weights can be stolen, full strong security removes the world's drawn share of the theft risk, and full partial ${Math.round(hd.theft_e_scale.partial*100)}% of that share.</div>
   <div><b>Pauses</b> stop US frontier training; research continues and chips keep arriving. "Pause at AC while lead &gt; 3 mo" spends the lead down to 3 months (max 36). <b>R&amp;D caps</b> limit US research and training compute to that share of the lab's total compute (baseline 62%).</div>
   <div><b>Held fixed:</b> China research labor 0.5× the US leader; China's compute share falls 0.06 OOM/yr; no Plan A research boost; no capacity-gap decay in distillation; China does not react to US policy. <b>Lead in months</b> = how long ago the US, not counting paused time, had China's current capability. In "one world" view each curve is a single run, not a forecast; the "spread" view samples the AIFM's own parameter distribution.</div>`;
 render();

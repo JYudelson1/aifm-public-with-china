@@ -64,7 +64,7 @@ def run(s):
 
 if __name__ == '__main__':
     d, c = nk_mc.load_dists()
-    with mp.Pool(4, initializer=_winit, initargs=(d, c)) as pool:
+    with mp.Pool(int(os.environ.get('NPROC', 4)), initializer=_winit, initargs=(d, c)) as pool:
         R = pool.map(run, S3, chunksize=1)
     import gzip   # gzipped: ~130 MB raw at 2k worlds, over GitHub's 100 MB file limit
     json.dump(dict(t=list(TG), combos=['|'.join(x) for x in COMBOS], samples=R), gzip.open(os.environ.get('OUT', 'viz_mc_theft.json.gz' if THEFT else 'viz_mc.json.gz'), 'wt'), separators=(',', ':'))
