@@ -71,12 +71,39 @@ The AIFM is calibrated to US-only trends (time horizons, ECI, uplift). It has no
 | 4.3 | Like-for-like comparison | Model side = China's held capability vs the US internal frontier **minus the US deploy lag**. Assumes China's best models are public on release (true of the open-weight leaders) | Guess (well-motivated) | `mc3.py:51-53` |
 | 4.4 | Nuisance parameter | Gap at 2024.0 `cal_L0` ~ U(2, 12) mo. Posterior median 3.5 mo | Fit | `mc3.py:31` |
 | 4.5 | Retries | Each AIFM draw gets up to 60 leak-parameter draws to fit; median 12 tries | — | `mc3.py:94`, `:113-123` |
-| 4.6 | Which AIFM draws are kept | Draws must reach US AC **and** TED-AI by 2045 with AC in [2027.2, 2042]. Of 3,000 draws: 2,068 accepted; **574 never reach AC/TED-AI by 2045**; 46 have AC out of range (34 before 2027.2, 12 after 2042); 209 hit AIFM internal errors (mostly the `uplift-solved` AC anchor failing); 91 failed the history match | Guess (selection) | `mc3.py:109-112`; counts from `mc3.json` |
+| 4.6 | Which AIFM draws are kept | Draws must reach US AC **and** TED-AI by 2045 with AC in [2027.2, 2042]. Of 3,000 draws: 2,068 accepted; **574 never reach AC/TED-AI by 2045**; 58 have AC out of range (34 before 2027.2, 24 after 2042); 209 hit AIFM internal errors (mostly the `uplift-solved` AC anchor failing); 91 failed the history match. See §4b | Guess (selection) | `mc3.py:109-112`; counts from `mc3.json` |
 | 4.7 | What the fit identifies | The level of China's position, not its source. Leak parameters (f, S0, lags) barely move from their priors; compute share moves up and the 2024 gap moves down | — | `docs/RESULTS.md` prior → posterior table |
 | 4.8 | ECI-backtest weights | Each AIFM draw is weighted by fit of its ECI path to Epoch's 2024.5–2026.5 US frontier (Gaussian, σ = 2 ECI points). Near-uniform (ESS 1,746 / 2,068), so weighted and unweighted results agree | Evidence (Epoch ECI); σ is a Guess | `eci_backtest.py:5-6`, `:14`, `:49` |
 | 4.9 | ECI ↔ capability units | ECI points per OOM of `logE` = 15 ECI/yr ÷ the world's progress rate at 2026.525 (the AIFM's own ECI mapping) | AIFM | `mc3.py:132-135` |
 
 **Consequence to state in the post:** the 2024–26 match is in-sample, so it isn't evidence for the model. Every headline probability is also **conditional on the US reaching TED-AI by 2045** (4.6). The excluded 19% of draws are the slow tail.
+
+### 4b. The excluded slow worlds
+
+**What's inherited and what isn't.** The AIFM's own parameter distribution puts real weight on worlds where AC or TED-AI come after 2045. That mass is the AIFM's. The AIFM itself simulates to 2200 (`config/sampling_config.yaml:15`, `plan_a_covert_proj/config/model_uncertain_thomas.yaml:11`). **Cutting at 2045 is ours**: our reference runs stop at 2045 (`nk.py:44`), and `mc3.py:109-110` drops any draw without both milestones by then. The AIFM's own Plan A pipeline also drops draws whose run raises an error (`plan_a_covert_proj/pipeline/mc.py:487`), so the 209 error draws are closer to inherited.
+
+| group (of 3,000 draws) | n | share |
+|---|---|---|
+| accepted | 2,068 | 69% |
+| no AC or no TED-AI by 2045 | 574 | 19% |
+| AIFM run error | 209 | 7% |
+| failed the history match | 91 | 3% |
+| AC before 2027.2 (very fast) | 34 | 1% |
+| AC after 2042 | 24 | 1% |
+
+**What the slow worlds look like.** From the AIFM parameter draws themselves (no simulation), as the mean percentile rank within all 3,000 draws (0.50 = typical):
+
+| AIFM parameter | accepted | slow (no AC/TED-AI by 2045) |
+|---|---|---|
+| `excess_uplift_doubling_time` | 0.47 | **0.73** (slower AI R&D uplift) |
+| `ai_research_taste_slope` | 0.55 | **0.32** (taste improves slowly with capability) |
+| `ai_research_taste_at_coding_automation_anchor_sd` | 0.53 | 0.38 |
+| `automation_logistic_asymptote` | 0.53 | 0.40 |
+| `ted_ai_m2b` | 0.48 | 0.59 (TED-AI sits further above SAR) |
+
+Every other parameter is within ±0.06 of 0.50. So the excluded worlds are the ones where AI research taste and uplift grow slowly: slow takeoffs, not just late starts.
+
+**Which way this tilts.** In the slowest accepted worlds (US TED-AI 2031+), P(China first) is at or near 0% for every calendar-date pause and at most 16% for 24 months at AC (`LW_numbers.md`). If the excluded worlds behave like those, adding them back (2,068 → ~2,640 worlds) would pull the all-worlds P(China first) down: calendar-date pauses by up to ~22% of their value (if the slow worlds sit at 0%), and AC pauses by less. The fast-timeline numbers wouldn't change. That's a guess until they're run. The post's fast-timeline claims don't depend on them.
 
 ---
 
