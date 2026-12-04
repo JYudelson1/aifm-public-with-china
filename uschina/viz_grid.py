@@ -1,5 +1,5 @@
 """Precompute the grid of model runs behind the interactive widget (viz_data.json)."""
-import json, itertools, numpy as np, multiprocessing as mp
+import json, os, itertools, numpy as np, multiprocessing as mp
 from china_v4 import simulate3
 import nk, nk_mc
 from race import load_reference
@@ -11,9 +11,43 @@ WORLDS = {'vfast': 906, 'faster': 13, 'fast': 2097, 'median': None, 'slower': 12
 F = [0.1, 0.3, 0.5, 0.7, 0.9]
 S0 = [0.3, 0.5]
 DEPLOY = ['public', 'capAC']
-HARD = {'none': None,
-        'partial': dict(start=2027.0, ramp=2.0, e=0.6, f_floor=0.2, lag_add=0.5, q=0.8, c=0.7, cost=0.03),
-        'strong': dict(start=2027.0, ramp=2.0, e=0.9, f_floor=0.1, lag_add=0.75, q=0.6, c=0.9, cost=0.05)}
+# ---- US security (rate-based ramp; design: docs/SECURITY_RAMP.md)
+# End states (h = 1) are the old explorer partial / strong packages.
+SEC_END = {'partial': dict(e=0.6, f_floor=0.2, lag_add=0.5, q=0.8, c=0.7, cost=0.03),
+           'strong': dict(e=0.9, f_floor=0.1, lag_add=0.75, q=0.6, c=0.9, cost=0.05)}
+SEC_BASE = {'partial': 2.0, 'strong': 4.0}   # human-only years from very little (current) to the full package [NEW-param]
+AI_ALPHA, AI_CAP = 0.5, 5.0                   # rate x min(5, AIFM AI-R&D uplift^0.5) [NEW-param]
+PAUSE_BOOST = 4.0                             # x4 while paused; R&D caps: 1 + 3 x share of R&D compute removed [NEW-param]
+THEFT_E_SCALE = {'partial': 0.6, 'strong': 1.0}   # weights protection at full strength, x the world's drawn e_w (theft toggle only)
+HARD = {'none': None}
+for _lv in ('partial', 'strong'):
+    for _ap in (False, True):
+        for _x4 in ((True,) if _ap else (False, True)):   # 'only during a pause' always builds at the boosted rate
+            _h = dict(SEC_END[_lv], start=('pause' if _ap else 2027.0), ramp=SEC_BASE[_lv], ai_alpha=AI_ALPHA, ai_cap=AI_CAP,
+                      theft_e_scale=THEFT_E_SCALE[_lv])
+            if _x4:
+                _h['pause_boost'] = PAUSE_BOOST
+            HARD[_lv + ('_pause' if _ap else '') + ('_x4' if _x4 else '')] = _h
+SEC_LEVELS = ['none', 'partial', 'strong']   # what the page offers; its pause toggle picks off (lv) / boost (lv_x4) / only during a pause (lv_pause_x4)
+
+
+def canon(hd, spec):
+    """The run that a (security level, policy) pair is identical to. spec = POL value (list of pauses, 'rd25'/'rd10', []).
+    Same rules in widget_template.html canon()."""
+    if hd == 'none':
+        return 'none'
+    lv = hd.split('_')[0]; ap = '_pause' in hd; x4 = hd.endswith('_x4')
+    is_pause = isinstance(spec, list) and len(spec) > 0
+    is_cap = isinstance(spec, str)
+    if ap and not is_pause:
+        if not is_cap:
+            return 'none'          # security that starts at a pause never starts
+        ap = False                 # R&D caps start Jan 2027 = "from now"
+    if ap and spec[0]['trigger'] == 2027.0:
+        ap = False                 # a Jan-2027 pause starts when "from now" does
+    if x4 and not (is_pause or is_cap):
+        x4 = False                 # the speed-up only acts during a pause or under an R&D cap
+    return lv + ('_pause' if ap else '') + ('_x4' if x4 else '')
 CN = [0.05, 0.12]
 POL = {'none': [],
        'pause12_2027': [dict(trigger=2027.0, dur=1.0, kind='training', overhang=True)],
@@ -61,8 +95,8 @@ def run(key):
 
 if __name__ == '__main__':
     dc = nk_mc.load_dists()
-    keys = list(itertools.product(WORLDS, F, S0, DEPLOY, HARD, CN, POL))
-    with mp.Pool(4, initializer=_init, initargs=(dc,)) as pool:
+    keys = [k for k in itertools.product(WORLDS, F, S0, DEPLOY, HARD, CN, POL) if canon(k[4], POL[k[6]]) == k[4]]
+    with mp.Pool(int(os.environ.get('NPROC', 4)), initializer=_init, initargs=(dc,)) as pool:
         R = dict(pool.map(run, keys, chunksize=8))
     _init(dc)
     meta = {}
@@ -71,7 +105,7 @@ if __name__ == '__main__':
         off = ref['rebase_offset']
         meta[w] = dict(ms={k: round(ref['milestones'][k]['e'] - off, 3) for k in ('AC', 'SAR-level-experiment-selection-skill', 'TED-AI', 'ASI') if k in ref['milestones']},
                        anchor=ref['anchor_progress_rate'], ac=ref['ac_time'], ted=ref['ted_ai_time'])
-    json.dump(dict(t=list(TGRID), axes=dict(world=list(WORLDS), f=F, S0=S0, deploy=DEPLOY, harden=list(HARD), cn=CN, policy=list(POL)),
-                   hard=HARD, fixed={k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in FIXED.items()},
+    json.dump(dict(t=list(TGRID), axes=dict(world=list(WORLDS), f=F, S0=S0, deploy=DEPLOY, harden=SEC_LEVELS, cn=CN, policy=list(POL)),
+                   hard=dict(end=SEC_END, base=SEC_BASE, ai_alpha=AI_ALPHA, ai_cap=AI_CAP, pause_boost=PAUSE_BOOST, theft_e_scale=THEFT_E_SCALE), fixed={k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in FIXED.items()},
                    meta=meta, runs=R), open('viz_data.json', 'w'), separators=(',', ':'))
     print('runs', len(R))

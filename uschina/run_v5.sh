@@ -12,6 +12,7 @@ $PY mc4.py 2>&1 | f > logs/mc4.log
 $PY mc_security.py 2>&1 | f > logs/mc_security.log
 $PY mc_redteam.py 2>&1 | f > docs/results/mc_redteam.md
 $PY mc_rt_decomp.py 2>&1 | f > docs/results/mc_rt_decomp.md
+# Trimmed explorer run: VIZ_TRIM=1 on the viz_mc lines skips at-pause security for the public deployment and the theft twin
 $PY viz_grid.py 2>&1 | f > logs/viz_grid.log
 VIZ_FULL_DEPLOY=public,capAC $PY viz_mc.py 2>&1 | f > logs/viz_mc.log
 VIZ_FULL_DEPLOY=public,capAC USCHINA_THEFT=1 $PY viz_mc.py 2>&1 | f > logs/viz_mc_theft.log
