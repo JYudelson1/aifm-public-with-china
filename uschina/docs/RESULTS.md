@@ -179,7 +179,7 @@ China's 2027 slope during the pause as a share of its no-policy 2027 slope (pair
 | B harden from 2027 | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 25 [12, 89] | 2030.6 [2028.2, 2038.8] | 2032.0 [2029.2, 2040.0] |
 | C harden + training pause during ramp | 3% [2%, 4%] | 3% [2%, 4%] | +3% [+2%, +4%] | 23 [9, 89] | 2030.8 [2029.1, 2038.8] | 2032.2 [2029.8, 2040.0] |
 | D harden + full R&D pause during ramp | 3% [2%, 3%] | 3% [2%, 4%] | +3% [+2%, +3%] | 22 [9, 88] | 2031.2 [2029.3, 2038.9] | 2032.4 [2030.1, 2040.1] |
-| E lead-burn pause at AC (no hardening) | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 10 [4, 58] | 2031.1 [2028.5, 2039.5] | 2031.8 [2028.9, 2040.2] |
+| E lead-burn pause at AC (current security only) | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 10 [4, 58] | 2031.1 [2028.5, 2039.5] | 2031.8 [2028.9, 2040.2] |
 | F harden + lead-burn pause at AC | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 19 [8, 80] | 2031.7 [2028.7, 2039.8] | 2032.7 [2029.5, 2040.5] |
 | G harden + training pause + lead-burn at AC | 3% [2%, 4%] | 3% [3%, 4%] | +3% [+2%, +4%] | 19 [8, 79] | 2031.6 [2029.1, 2039.8] | 2032.6 [2029.8, 2040.5] |
 | H harden + full pause + lead-burn at AC | 3% [2%, 4%] | 3% [2%, 4%] | +3% [+2%, +3%] | 18 [7, 79] | 2031.9 [2029.4, 2039.8] | 2032.8 [2030.1, 2040.5] |
@@ -188,14 +188,14 @@ China's 2027 slope during the pause as a share of its no-policy 2027 slope (pair
 
 ### Which part of security does the work? (one component at a time, same worlds)
 
-Each row switches on ONE part of the hardening package (others neutral), using each world's own draws. "China TED-AI delay" and "US TED-AI delay" are paired medians vs no security, in months.
+Each row switches on ONE part of the hardening package (others neutral), using each world's own draws. "China TED-AI delay" and "US TED-AI delay" are paired medians vs very little (current) security, in months.
 
 
 **Nothing above AC deployed (mainline)**
 
-| variant | P(China first) | weighted | Δ vs no security (paired) | China TED-AI delay, mo [10, 90] | US TED-AI delay, mo | mean thefts |
+| variant | P(China first) | weighted | Δ vs very little (current) security (paired) | China TED-AI delay, mo [10, 90] | US TED-AI delay, mo | mean thefts |
 |---|---|---|---|---|---|---|
-| no security | 0% [-0%, 0%] | 0% [0%, 0%] | — | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.00 |
+| very little (current) security | 0% [-0%, 0%] | 0% [0%, 0%] | — | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.00 |
 | full package | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 9.0 [0.0, 35.9] | 0.5 [0.0, 1.7] | 0.00 |
 | algorithm-leak cut only | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 2.0 [0.0, 35.0] | 0.0 [0.0, 0.0] | 0.00 |
 | extra implementation delay only | 0% [0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 3.1 [-0.5, 8.6] | 0.0 [0.0, 0.0] | 0.00 |
@@ -208,9 +208,9 @@ Each row switches on ONE part of the hardening package (others neutral), using e
 
 **Frontier publicly deployed**
 
-| variant | P(China first) | weighted | Δ vs no security (paired) | China TED-AI delay, mo [10, 90] | US TED-AI delay, mo | mean thefts |
+| variant | P(China first) | weighted | Δ vs very little (current) security (paired) | China TED-AI delay, mo [10, 90] | US TED-AI delay, mo | mean thefts |
 |---|---|---|---|---|---|---|
-| no security | 0% [-0%, 0%] | 0% [0%, 0%] | — | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.00 |
+| very little (current) security | 0% [-0%, 0%] | 0% [0%, 0%] | — | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.00 |
 | full package | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 6.4 [0.4, 28.3] | 0.5 [0.0, 1.7] | 0.00 |
 | algorithm-leak cut only | 0% [-0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 0.5 [0.0, 12.5] | 0.0 [0.0, 0.0] | 0.00 |
 | extra implementation delay only | 0% [0%, 0%] | 0% [0%, 0%] | +0% [+0%, +0%] | 0.4 [-0.2, 3.8] | 0.0 [0.0, 0.0] | 0.00 |
