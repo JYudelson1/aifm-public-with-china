@@ -140,6 +140,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         act_hist.append(tt)
     act = act_hist[-1]
     E_stolen = -np.inf; pending = list(thefts); theft_log = []
+    E_floor = -np.inf; _cut_done = False   # harden['keep']: what China keeps when a cut-off (e = 1, q = 0, ramp = 0) starts
     _trng = np.random.default_rng(theft_seed) if theft_rate > 0 else None
     _stop_E = ms_raw.get(stop_at, None) if stop_at else None
     t = t0; tau = t0
@@ -157,7 +158,7 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
     def held(E_own, t, E_t):
         gap = max(0.0, E_t - E_own) if np.isfinite(E_t) else 0.0
         S = S_now(t, gap) if gap > 0 else 0.0
-        return max(E_own + S * gap, E_stolen), S
+        return max(E_own + S * gap, E_stolen, E_floor), S
 
     def us_trig(trig):
         return t >= trig if isinstance(trig, (int, float)) else E_us >= ms_raw.get(trig, np.inf)
@@ -285,6 +286,12 @@ def simulate3(ref, data, *, t0=2026.0, t_end=2045.0, dt=0.01,
         if not paused:
             act += step
         H_us.add(t, E_us); H_re.add(t, re_us); H_rs.add(t, RS_us); act_hist.append(act)
+        if hz and hz.get('keep') and not _cut_done and t >= hz['start']:
+            # (checked before China's level is recomputed at the new t) the moment China is cut off from the US: 'floor' = it keeps the models it holds (own training line unchanged);
+            # 'base' = its own training continues from the level it holds; 'drop' = it falls back to its own line
+            _cut_done = True
+            if hz['keep'] == 'floor': E_floor = E_held_now
+            elif hz['keep'] == 'base': E_cn = max(E_cn, E_held_now)
         E_t = teacher_at(t)
         if distill_from_stolen:
             E_t = max(E_t, E_stolen)

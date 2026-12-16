@@ -28,14 +28,20 @@ for _lv in ('partial', 'strong'):
             if _x4:
                 _h['pause_boost'] = PAUSE_BOOST
             HARD[_lv + ('_pause' if _ap else '') + ('_x4' if _x4 else '')] = _h
-SEC_LEVELS = ['none', 'partial', 'strong']   # what the page offers; its pause toggle picks off (lv) / boost (lv_x4) / only during a pause (lv_pause_x4)
+# China cut off from the US from Jan 2027 (idealised limit, not a policy): no algorithm leak, no distillation, no weight theft,
+# at no cost to the US. 'keep' = what happens to the level China holds through distillation at that moment (china_v4.simulate3).
+CUT = dict(e=1.0, f_floor=0.0, lag_add=0.0, q=0.0, c=0.0, cost=0.0, start=2027.0, ramp=0.0, theft_e=1.0)
+for _k, _keep in (('cutoff', 'floor'), ('cutoff_base', 'base'), ('cutoff_drop', 'drop')):
+    HARD[_k] = dict(CUT, keep=_keep)
+CUT_LEVELS = ['cutoff', 'cutoff_base', 'cutoff_drop']
+SEC_LEVELS = ['none', 'partial', 'strong', 'cutoff']   # what the page offers; its pause toggle picks off (lv) / boost (lv_x4) / only during a pause (lv_pause_x4)
 
 
 def canon(hd, spec):
     """The run that a (security level, policy) pair is identical to. spec = POL value (list of pauses, 'rd25'/'rd10', []).
     Same rules in widget_template.html canon()."""
-    if hd == 'none':
-        return 'none'
+    if hd == 'none' or hd.startswith('cutoff'):
+        return hd
     lv = hd.split('_')[0]; ap = '_pause' in hd; x4 = hd.endswith('_x4')
     is_pause = isinstance(spec, list) and len(spec) > 0
     is_cap = isinstance(spec, str)

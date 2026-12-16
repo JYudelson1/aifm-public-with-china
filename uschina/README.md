@@ -88,7 +88,7 @@ python eci_backtest.py     # ECI backtest weights → eci_weights.json
 python mc4.py              # v4 levers, ~12 min → mc4.json; analyze_mc4.py for tables
 python mc_redteam.py       # red team, ~20 min
 python backcast.py         # ~3 min (LAG0=10 for the sensitivity run)
-python viz_grid.py && python viz_mc.py && python build_widget.py   # explorer, ~50 min
+python viz_grid.py && python viz_mc.py && python build_widget.py   # explorer; the full grid is ~3.5 h, see docs/SECURITY_RAMP.md
 python fig_mc3.py mc3.json # figures → figures/
 ```
 

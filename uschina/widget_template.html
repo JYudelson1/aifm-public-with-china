@@ -99,7 +99,7 @@ fieldset.inactive { opacity: 0.4; pointer-events: none; }
     </div>
     <svg id="lead" viewBox="0 0 900 260" role="img" aria-label="US lead over time"></svg>
     <div class="tip" id="tip1" hidden></div>
-    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). By default no US model weights are ever stolen (China's leak channels are the algorithm leak and distillation); the weights-theft control adds random thefts from 2027 (rate 0.05–0.5/yr, ×2–5 once the US has AC; stolen weights become China's training base). Only deployment, security and policy are set for every world; everything else varies across worlds unless you narrow it in the first panel. Pauses "at AC" start at each world's own AC, so they smear out in the band. The band is drawn where at least half the worlds are still before ASI + 2. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
+    <p class="cap" id="bandcap" hidden>Each of the <span class="nW">calibrated</span> worlds is an AI Futures Model takeoff draw paired with leak parameters (algorithm leak, distillation share, China compute, lags, starting gap). Each world starts in 2024 and is kept only if its history matches Epoch's measured lead of public Chinese models behind public US models (≈5 months in mid-2024–2025, ≈7.4 in 2026). By default no US model weights are ever stolen (China's leak channels are the algorithm leak and distillation); the weights-theft control adds random thefts from 2027 (rate 0.05–0.5/yr, ×2–5 once the US has AC; stolen weights become China's training base). Only deployment, security and policy are set for every world; everything else varies across worlds unless you narrow it in the first panel. Pauses "at AC" start at each world's own AC, so they smear out in the band. Every world is counted at every date: its capability is held at a ceiling 2 OOM past ASI, and its lead is held at the last value once the model stops following it. Runs end in 2040; China not reaching TED-AI by then counts as reaching it in 2040.</p>
   </div>
 
   <p class="cap" id="capnote" hidden>Capability curves are per-world; switch to "one world" to see them.</p>
@@ -125,7 +125,7 @@ const LABELS = {
   f: ['Algorithm leak: share of US software gains China gets', null],
   S0: ['Distillation: share of gap to deployed US model', null],
   deploy: ['US deployment', {public: 'frontier public', capAC: 'nothing above AC public'}],
-  harden: ['US security target', {none: 'very little (current)', partial: 'partial', strong: 'strong'}],
+  harden: ['US security target', {none: 'very little (current)', partial: 'partial', strong: 'strong', cutoff: 'China fully cut off from the US from Jan 2027 (idealised)'}],
   pmode: ['Security work during pauses and R&D caps', {off: 'no extra effort', boost: '4× faster (default)', only: 'only starts at a pause or cap, then 4×'}],
   cn: ['China compute vs US leader', {'0.05': '5%', '0.12': '12%'}],
   theft: ['US model weights can be stolen (spread view)', {off: 'no (default)', on: 'yes: random thefts from 2027, more likely after AC'}],
@@ -154,7 +154,7 @@ function arr(kind, idx) {
 const fmt = v => String(v);
 // The run a (security, speed-up, policy) choice is identical to. Same rules as viz_grid.canon().
 function canon(hd, pol) {
-  if (hd === 'none') return 'none';
+  if (hd === 'none' || hd.startsWith('cutoff')) return hd;
   const lv = hd.split('_')[0]; let ap = hd.includes('_pause'), x4 = hd.endsWith('_x4');
   const isPause = pol.startsWith('pause') || pol === 'leadburn_AC', isCap = pol.startsWith('rd');
   if (ap && !isPause) { if (!isCap) return 'none'; ap = false; }
@@ -162,7 +162,8 @@ function canon(hd, pol) {
   if (x4 && !(isPause || isCap)) x4 = false;
   return lv + (ap ? '_pause' : '') + (x4 ? '_x4' : '');
 }
-const effHd = s => canon(s.harden === 'none' ? 'none' : s.harden + ({off: '', boost: '_x4', only: '_pause_x4'})[s.pmode], s.policy);
+const CUT = (DATA.mc && DATA.mc.cut) || 'cutoff';   // which cut-off variant the page shows (what China keeps of its distilled models)
+const effHd = s => s.harden === 'cutoff' ? CUT : canon(s.harden === 'none' ? 'none' : s.harden + ({off: '', boost: '_x4', only: '_pause_x4'})[s.pmode], s.policy);
 function runKey(s) { return [s.world, s.f, s.S0, s.deploy, effHd(s), s.cn, s.policy].join('|'); }
 function getRun(s) {
   const r = DATA.runs[runKey(s)]; if (!r) return null;
@@ -171,6 +172,8 @@ function getRun(s) {
 
 // ---------- model-derived quantities
 const T = DATA.t;
+const NOT2040 = 127;   // lead value meaning 'China does not reach the US level by 2040'
+const fmo = v => v === null ? '—' : v >= 120 ? 'not by 2040' : v.toFixed(1);
 document.querySelectorAll('.nW').forEach(e => { e.textContent = DATA.mc ? DATA.mc.n : e.textContent; });
 function activeClock(pauses) {
   return t => { let paused = 0; for (const [a, b] of pauses) { if (t > a) paused += Math.min(t, b) - a; } return t - paused; };
@@ -181,17 +184,19 @@ function firstReach(ts, es, level) { // earliest time series reaches level (line
   return null;
 }
 function leadSeries(run, world) {
-  const H = DATA.hist[world];
-  const ts = H.t.concat(T), us = H.E.concat(Array.from(run.us));
-  const act = activeClock(run.pauses);
-  const anchor = DATA.meta[world].anchor;
-  const mo = [], py = [];
+  // Forward lead: calendar months until China reaches the level the US has at that date (negative: how long ago China reached it).
+  // Past the model's range (US beyond ASI + 2) the last value is held; NOT2040 = China does not get there by 2040.
+  const anchor = DATA.meta[world].anchor, capv = DATA.cap[world];
+  const cm = []; let m = -Infinity; for (let i = 0; i < T.length; i++) { m = Math.max(m, run.cn[i]); cm.push(m); }
+  const mo = [], py = []; let pm = null, pp = null;
   for (let i = 0; i < T.length; i++) {
-    const t = T[i], c = run.cn[i], u = run.us[i];
-    if (c >= DATA.cap[world] - 1e-6 || u >= DATA.cap[world] - 1e-6) { mo.push(null); py.push(null); continue; }   // beyond ASI+2: outside the model's range
-    py.push((u - c) / anchor);
-    if (c <= u) { const tau = firstReach(ts, us, c); mo.push(tau === null ? null : (act(t) - act(tau)) * 12); }
-    else { const tau = firstReach(T, run.cn, u); mo.push(tau === null ? null : -(t - tau) * 12); }
+    const t = T[i], c = cm[i], u = run.us[i];
+    if (u < capv - 1e-6) {
+      pp = (u - run.cn[i]) / anchor;
+      const tau = firstReach(T, cm, u);
+      pm = tau === null ? NOT2040 : (c > u ? -(t - tau) * 12 : Math.max(0, (tau - t) * 12));
+    }
+    mo.push(pm); py.push(pp);
   }
   return {mo, py};
 }
@@ -227,10 +232,10 @@ function arrQ(b64) { const k = 'q' + b64.length + b64.slice(0, 24) + b64.slice(-
   const b = atob(b64); const n = b.length / 2; const out = new Array(n);
   for (let i = 0; i < n; i++) { let v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; out[i] = v === -32768 ? null : v / 10; }
   cache.set(k, out); return out; }
-// Spread-view data lives in separate files (one per deployment × theft setting), fetched on first use.
-const ckey = s => [s.deploy, effHd(s), s.policy].join('|') + (s.theft === 'on' ? '|theft' : '');
-const fgroup = hd => hd.includes('_pause') ? 'pause' : (hd.endsWith('_x4') ? 'x4' : 'now');
-const fileFor = s => DATA.mc && DATA.mc.files[s.deploy + '|' + (s.theft === 'on' ? 'on' : 'off') + '|' + fgroup(effHd(s))];
+// Spread-view data lives in separate files (a few per deployment × theft × security group), fetched on first use.
+// cut off from the US: deployment and weight theft no longer matter, so those runs exist once (nothing above AC public, theft off)
+const ckey = s => s.harden === 'cutoff' ? ['capAC', effHd(s), s.policy].join('|') : [s.deploy, effHd(s), s.policy].join('|') + (s.theft === 'on' ? '|theft' : '');
+const fileFor = s => { if (!DATA.mc) return undefined; const i = DATA.mc.keys.indexOf(ckey(s)); return i < 0 ? undefined : DATA.mc.flist[DATA.mc.kf[i]]; };
 const hasCombo = s => !!(DATA.mc && DATA.mc.keys.includes(ckey(s)));
 const MCF = {};
 function ensureData(s) {
@@ -290,7 +295,7 @@ function cloudSub(C, idx) {
   const q = lv.map(() => new Array(nt).fill(null));
   for (let t = 0; t < nt; t++) {
     const col = []; for (const j of idx) { const v = W[j * nt + t]; if (v !== -128) col.push(v); }
-    if (col.length < 0.5 * idx.length || col.length === 0) continue;
+    if (col.length === 0) continue;
     col.sort((a, b) => a - b); lv.forEach((l, i) => { q[i][t] = pct(col, l); });
   }
   const tu = decT(C.tu), tc = decT(C.tc), lag = [];
@@ -344,7 +349,7 @@ function hover(svg, tip, W, X, xs, fmtFn) {
 const yr = t => t === null ? 'not by 2040' : t.toFixed(1);
 
 function yRange(vals) {
-  const all = vals.filter(v => v !== null && isFinite(v));
+  const all = vals.filter(v => v !== null && isFinite(v)).map(v => unit === 'mo' && v >= 120 ? 72 : v);
   const capLo = unit === 'mo' ? -48 : -25, capHi = unit === 'mo' ? 72 : 30;   // lines beyond these leave the plot (clipped), never flatten
   let lo = Math.max(capLo, Math.min(0, ...all)), hi = Math.min(capHi, Math.max(6, ...all)); if (hi - lo < 6) hi = lo + 6;
   return [lo, hi];
@@ -382,10 +387,10 @@ function render() {
   document.getElementById('capnote').hidden = true;
   document.getElementById('capsw').hidden = !spread;
   document.getElementById('capunit').textContent = !spread ? 'log₁₀ cumulative effective compute (AIFM units; drawn up to 2 OOM past ASI)'
-    : capu === 'eci' ? "Epoch Capabilities Index, via the AIFM's own linear mapping (15 pts/yr at mid-2026); far past today it is an extrapolated index"
-    : "OOM of effective compute relative to each world's own TED-AI level (0 = TED-AI)";
+    : capu === 'eci' ? "Epoch Capabilities Index, via the AIFM's own linear mapping (15 pts/yr at mid-2026); far past today it is an extrapolated index; each world is held at its ceiling, 2 OOM past ASI"
+    : "OOM of effective compute relative to each world's own TED-AI level (0 = TED-AI); each world is held at its ceiling, 2 OOM past ASI";
   if (!spread) document.getElementById('capleg').innerHTML = legendItem('border-color:var(--us)', 'US frontier') + legendItem('border-color:var(--cn)', 'China (best of own, distilled, stolen)');
-  document.getElementById('leadunit').textContent = unit === 'mo' ? 'months of US progress (pauses excluded); below 0 = China ahead' : 'OOM gap ÷ 2026 progress rate; below 0 = China ahead';
+  document.getElementById('leadunit').textContent = unit === 'mo' ? "calendar months until China reaches the US's current level; below 0 = China ahead" : 'OOM gap ÷ 2026 progress rate; below 0 = China ahead';
   (spread ? renderSpread : renderOne)();
 }
 function cloudCard(C, label) {
@@ -430,8 +435,8 @@ function renderSpread() {
   path(svg, T, qmd, X, Y, {stroke: css('--us')});
   document.getElementById('leadleg').innerHTML = legendItem('border-color:var(--us)', 'median world, chosen policy') + legendItem(`border-color:var(--band);border-top-width:8px`, `middle ${ci}% of worlds`) +
     (bmd ? legendItem('border-color:var(--fg3);border-top-style:dashed', 'median world, no US policy') : '') + (sp ? legendItem('border-color:var(--path)', 'individual worlds') : '');
-  const u = unit === 'mo' ? 'mo' : 'prog-yrs';
-  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>median: ${qmd[i] === null ? '—' : qmd[i].toFixed(1)} ${u}<br>${ci}% of worlds: ${qlo[i] === null ? '—' : `${qlo[i].toFixed(1)} to ${qhi[i].toFixed(1)}`}${bmd ? `<br>no-policy median: ${bmd[i] === null ? '—' : bmd[i].toFixed(1)}` : ''}`);
+  const u = unit === 'mo' ? 'mo' : 'prog-yrs', fq = v => unit === 'mo' ? fmo(v) : (v === null ? '—' : v.toFixed(1));
+  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>median: ${fq(qmd[i])} ${u}<br>${ci}% of worlds: ${qlo[i] === null ? '—' : `${fq(qlo[i])} to ${fq(qhi[i])}`}${bmd ? `<br>no-policy median: ${fq(bmd[i])}` : ''}`);
   renderCapSpread(filtered() ? subset() : null, W);
 }
 function renderCapSpread(idx, W) {
@@ -442,16 +447,17 @@ function renderCapSpread(idx, W) {
   const LA = dec8(DATA.mc.lv.ac), LS = dec8(DATA.mc.lv.asi);
   const all = idx || Array.from({length: DATA.mc.n}, (_, j) => j);
   const E = capu === 'eci', K = DATA.mc.eci.k, P = DATA.mc.eci.ppp, cv = (j, x) => E ? K[j] + P[j] * x : x;
-  mAC = med(all.map(j => LA[j] === -128 ? null : cv(j, LA[j] / 5))); mASI = med(all.map(j => LS[j] === -128 ? null : cv(j, LS[j] / 5)));
+  const CS = DATA.mc.cs;
+  mAC = med(all.map(j => LA[j] === -128 ? null : cv(j, LA[j] / CS))); mASI = med(all.map(j => LS[j] === -128 ? null : cv(j, LS[j] / CS)));
   const mTED = med(all.map(j => cv(j, 0)));
   if (!idx) {
     xs = T; bands = (E ? ['eu', 'ec'] : ['cu', 'cc']).map(k => ({lo: arrQ(C[k][lo_i]), hi: arrQ(C[k][hi_i]), md: arrQ(C[k][md_i])}));
   } else {
-    const nY = Math.ceil(DATA.mc.nt / 4); xs = T.filter((_, i) => i % 4 === 0).slice(0, nY);
+    const nY = DATA.mc.nt; xs = T;
     const Wc = dec8(C.wc);
     bands = [0, 1].map(r => { const o = {lo: [], hi: [], md: []};
-      for (let t = 0; t < nY; t++) { const col = []; for (const j of idx) { const v = Wc[(2 * j + r) * nY + t]; if (v !== -128) col.push(cv(j, v / 5)); }
-        if (col.length < 0.5 * idx.length || !col.length) { o.lo.push(null); o.hi.push(null); o.md.push(null); continue; }
+      for (let t = 0; t < nY; t++) { const col = []; for (const j of idx) { const v = Wc[(2 * j + r) * nY + t]; if (v !== -128) col.push(cv(j, v / CS)); }
+        if (!col.length) { o.lo.push(null); o.hi.push(null); o.md.push(null); continue; }
         col.sort((a, b) => a - b); o.lo.push(pct(col, lv[lo_i])); o.hi.push(pct(col, lv[hi_i])); o.md.push(pct(col, 50)); }
       return o; });
   }
@@ -470,7 +476,7 @@ function renderCapSpread(idx, W) {
   });
   bands.forEach((b, r) => path(svg2, xs, b.md, X, Y, {stroke: strokes[r]}));
   document.getElementById('capleg').innerHTML = legendItem('border-color:var(--us)', 'US, median world') + legendItem('border-color:var(--cn)', 'China, median world') +
-    legendItem(`border-color:var(--band);border-top-width:8px`, `middle ${ci}% of worlds`) + (idx ? '<span>filtered: yearly points</span>' : '');
+    legendItem(`border-color:var(--band);border-top-width:8px`, `middle ${ci}% of worlds`);
   hover(svg2, document.getElementById('tip2'), W, X, xs, i => `<b>${xs[i].toFixed(2)}</b><br><span style="color:var(--us)">US</span> median ${bands[0].md[i] === null ? '—' : bands[0].md[i].toFixed(1)} [${bands[0].lo[i] === null ? '—' : bands[0].lo[i].toFixed(1)}, ${bands[0].hi[i] === null ? '—' : bands[0].hi[i].toFixed(1)}]<br><span style="color:var(--cn)">China</span> median ${bands[1].md[i] === null ? '—' : bands[1].md[i].toFixed(1)} [${bands[1].lo[i] === null ? '—' : bands[1].lo[i].toFixed(1)}, ${bands[1].hi[i] === null ? '—' : bands[1].hi[i].toFixed(1)}]<br>${E ? 'ECI' : 'OOM vs TED-AI'}`);
 }
 function renderOne() {
@@ -479,8 +485,10 @@ function renderOne() {
   const w = state.world, ms = DATA.meta[w].ms, anchor = DATA.meta[w].anchor;
   const L = leadSeries(run, w), LB = leadSeries(base, w), X0 = crossings(run, w);
   const lagTED = (X0['TED-AI'].us !== null) ? (X0['TED-AI'].cn === null ? null : (X0['TED-AI'].cn - X0['TED-AI'].us) * 12) : undefined;
-  const i26 = [2026, 2026.25, 2026.5, 2026.75].map(x => T.indexOf(x)).filter(i => i >= 0 && L.mo[i] !== null);
-  const cal = i26.length ? i26.reduce((a, i) => a + L.mo[i], 0) / i26.length - DATA.pub_off : null;   // public-vs-public, like Epoch
+  // check against Epoch's measured gap, which looks backward: how long ago the US was at China's 2026 level (public vs public)
+  const hts = DATA.hist[w].t.concat(T), hus = DATA.hist[w].E.concat(Array.from(run.us));
+  const b26 = [2026, 2026.25, 2026.5, 2026.75].map(x => T.indexOf(x)).filter(i => i >= 0).map(i => { const tau = firstReach(hts, hus, run.cn[i]); return tau === null ? null : (T[i] - tau) * 12; }).filter(v => v !== null);
+  const cal = b26.length ? b26.reduce((a, v) => a + v, 0) / b26.length - DATA.pub_off : null;
   const lagTxt = lagTED === undefined ? '—' : lagTED === null ? 'China not by 2040' : (lagTED >= 0 ? `${lagTED.toFixed(0)} mo` : `China ${(-lagTED).toFixed(0)} mo first`);
   const pz = run.pauses.map(([a, b]) => `${((b - a) * 12).toFixed(0)} mo from ${a.toFixed(1)}`).join('; ') || 'none';
   const calCls = (cal !== null && Math.abs(cal - DATA.obs26) <= 1.5) ? 'cal-ok' : 'cal-off';
@@ -489,7 +497,7 @@ function renderOne() {
     <div class="ro"><div class="k">China AC / TED-AI</div><div class="v">${yr(X0.AC.cn)} / ${yr(X0['TED-AI'].cn)}</div><div class="n">China = best of own, distilled, stolen</div></div>
     <div class="ro"><div class="k">China lag at TED-AI</div><div class="v">${lagTxt}</div><div class="n">no US policy: ${(() => { const b = crossings(base, w)['TED-AI']; return b.us === null ? '—' : b.cn === null ? 'China not by 2040' : ((b.cn - b.us) * 12).toFixed(0) + ' mo'; })()}</div></div>
     <div class="ro"><div class="k">US pause taken</div><div class="v" style="font-size:15px">${pz}</div><div class="n">training paused; chips keep arriving</div></div>
-    <div class="ro"><div class="k">Check vs today: 2026 lead, public models</div><div class="v ${calCls}">${cal === null ? '—' : cal.toFixed(1) + ' mo'}</div><div class="n">observed ${DATA.obs26.toFixed(1)} mo (Epoch ECI, 2026 avg); MC worlds must be within ±1.5</div></div>`;
+    <div class="ro"><div class="k">Check vs today: 2026 gap, public models (looking back)</div><div class="v ${calCls}">${cal === null ? '—' : cal.toFixed(1) + ' mo'}</div><div class="n">observed ${DATA.obs26.toFixed(1)} mo (Epoch ECI, 2026 avg); MC worlds must be within ±1.5</div></div>`;
   const ys = unit === 'mo' ? L.mo : L.py, yb = unit === 'mo' ? LB.mo : LB.py;
   const [lo, hi] = yRange(ys.concat(state.policy !== 'none' ? yb : []));
   const {svg, W, H} = setupLead(); const {X, Y} = leadFrame(svg, W, H, lo, hi);
@@ -505,7 +513,7 @@ function renderOne() {
   path(svg, T, ys, X, Y, {stroke: css('--us')});
   document.getElementById('leadleg').innerHTML = legendItem('border-color:var(--us)', 'with chosen US policy') + (state.policy !== 'none' ? legendItem('border-color:var(--fg3);border-top-style:dashed', 'no US policy') : '') +
     (run.pauses.length ? legendItem('border-color:var(--pause);border-top-width:8px', 'US paused') : '');
-  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>lead: ${ys[i] === null ? '—' : ys[i].toFixed(1)} ${unit === 'mo' ? 'mo' : 'prog-yrs'}${state.policy !== 'none' ? `<br>no policy: ${yb[i] === null ? '—' : yb[i].toFixed(1)}` : ''}`);
+  hover(svg, document.getElementById('tip1'), W, X, T, i => `<b>${T[i].toFixed(2)}</b><br>lead: ${unit === 'mo' ? fmo(ys[i]) : (ys[i] === null ? '—' : ys[i].toFixed(1))} ${unit === 'mo' ? 'mo' : 'prog-yrs'}${state.policy !== 'none' ? `<br>no policy: ${unit === 'mo' ? fmo(yb[i]) : (yb[i] === null ? '—' : yb[i].toFixed(1))}` : ''}`);
   // capability chart
   const svg2 = document.getElementById('cap'), H2 = W < 600 ? 210 : 240;
   svg2.setAttribute('viewBox', `0 0 ${W} ${H2}`);
@@ -514,10 +522,8 @@ function renderOne() {
   const {X: X2, Y: Y2} = axes(svg2, W, H2, 2026, 2040, bot, top, niceTicks(bot, top, 5), v => v);
   for (const [k, lab] of [['AC', 'AC'], ['TED-AI', 'TED-AI'], ['ASI', 'ASI']]) { if (ms[k] === undefined || ms[k] > top) continue; el('line', {x1: M.l, x2: W - M.r, y1: Y2(ms[k]), y2: Y2(ms[k]), stroke: css('--fg3'), 'stroke-dasharray': '4 4'}, svg2); const t = el('text', {x: M.l + 4, y: Y2(ms[k]) - 4}, svg2); t.textContent = lab; }
   for (const [a, b] of run.pauses) el('rect', {x: X2(Math.max(2026, a)), y: M.t, width: Math.max(1, X2(Math.min(2040, b)) - X2(Math.max(2026, a))), height: H2 - M.t - M.b, fill: css('--pause')}, svg2);
-  const capv = DATA.cap[w];
-  const endAtCap = a => { const o = []; let hit = false; for (let i = 0; i < a.length; i++) { if (hit) { o.push(null); continue; } o.push(a[i]); if (a[i] >= capv - 1e-6) hit = true; } return o; };
-  path(svg2, T, endAtCap(run.us), X2, Y2, {stroke: css('--us')});
-  path(svg2, T, endAtCap(run.cn), X2, Y2, {stroke: css('--cn')});
+  path(svg2, T, Array.from(run.us), X2, Y2, {stroke: css('--us')});
+  path(svg2, T, Array.from(run.cn), X2, Y2, {stroke: css('--cn')});
   hover(svg2, document.getElementById('tip2'), W, X2, T, i => `<b>${T[i].toFixed(2)}</b><br><span style="color:var(--us)">US</span> ${run.us[i].toFixed(1)} · <span style="color:var(--cn)">China</span> ${run.cn[i].toFixed(1)}<br>gap ${(run.us[i] - run.cn[i]).toFixed(1)} OOM = ${((run.us[i] - run.cn[i]) / anchor).toFixed(1)} prog-yrs`);
 }
 
@@ -526,7 +532,7 @@ const hd = DATA.hard;
 document.getElementById('notes').innerHTML = `
   <div><b>What the knobs mean.</b> <i>Algorithm leak</i>: China's research stock gains that share of every US software gain, about 4 months after the US (the AI Futures Project's Plan A theft mechanism). <i>Distillation</i>: China's usable capability is its own level plus that share of the gap to the US's publicly deployed model (IFP-style); "nothing above AC public" caps that teacher at Automated Coder. <i>Security</i> moves each lever from today's level toward a full package: partial closes ${Math.round(hd.end.partial.e*100)}% of the stealable algorithm leak (floor ${hd.end.partial.f_floor}), adds ${Math.round(hd.end.partial.lag_add*12)} mo delay, cuts distillation quality to ${Math.round(hd.end.partial.q*100)}% and harvested data by ${Math.round(hd.end.partial.c*100)}%, at ${Math.round(hd.end.partial.cost*100)}% of US inputs; strong: ${Math.round(hd.end.strong.e*100)}%, floor ${hd.end.strong.f_floor}, +${Math.round(hd.end.strong.lag_add*12)} mo, ${Math.round(hd.end.strong.q*100)}%, ${Math.round(hd.end.strong.c*100)}%, ${Math.round(hd.end.strong.cost*100)}%. With human effort alone it takes ${hd.base.partial} yr to reach partial and ${hd.base.strong} yr to reach strong; AI speeds the work by √ of the model's AI R&amp;D speedup (at most ${hd.ai_cap}×). Work starts in Jan 2027. "4× faster": security work goes ${hd.pause_boost}× faster while the US is paused, and 1 + ${hd.pause_boost - 1} × (share of R&amp;D compute removed) faster under an R&amp;D cap. "Only starts at a pause or cap": nothing happens until the US pauses or caps R&amp;D, then the work goes at that boosted rate (with no pause or cap, security stays at today's level). If weights can be stolen, full strong security removes the world's drawn share of the theft risk, and full partial ${Math.round(hd.theft_e_scale.partial*100)}% of that share.</div>
   <div><b>Pauses</b> stop US frontier training; research continues and chips keep arriving. "Pause at AC while lead &gt; 3 mo" spends the lead down to 3 months (max 36). <b>R&amp;D caps</b> limit US research and training compute to that share of the lab's total compute (baseline 62%).</div>
-  <div><b>Held fixed:</b> China research labor 0.5× the US leader; China's compute share falls 0.06 OOM/yr; no Plan A research boost; no capacity-gap decay in distillation; China does not react to US policy. <b>Lead in months</b> = how long ago the US, not counting paused time, had China's current capability. In "one world" view each curve is a single run, not a forecast; the "spread" view samples the AIFM's own parameter distribution.</div>`;
+  <div><b>Held fixed:</b> China research labor 0.5× the US leader; China's compute share falls 0.06 OOM/yr; no Plan A research boost; no capacity-gap decay in distillation; China does not react to US policy. <b>Lead in months</b> = how many calendar months until China reaches the capability the US has at that date (the same definition as the lag at TED-AI); a line that leaves the top of the chart means China does not get there by 2040, when the runs end. Every world is counted at every date: capability is held at a ceiling 2 OOM past ASI, and once the model stops following a world (both sides far past ASI) its lead is held at the last value. <b>China fully cut off</b> is a limiting case, not a policy: from Jan 2027 the algorithm leak, distillation and weight theft all stop, at no cost to the US, and China continues on its own compute and researchers${CUT === 'cutoff' ? ', keeping the models it already has (its own training line continues from where it was)' : CUT === 'cutoff_base' ? ', training on from the level it already holds' : ', falling back to what it trained itself'}; deployment and the theft setting then make no difference. In "one world" view each curve is a single run, not a forecast; the "spread" view samples the AIFM's own parameter distribution.</div>`;
 render();
 let _rz; window.addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(render, 120); });
 </script>

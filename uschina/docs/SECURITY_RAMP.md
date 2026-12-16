@@ -53,4 +53,4 @@ With a Jan-2027 pause, "starts at pause" and "starts Jan 2027" are the same run.
 
 ## Reproducing
 
-`viz_grid.py`, then `VIZ_FULL_DEPLOY=public,capAC viz_mc.py` with weights theft off and on (`USCHINA_THEFT=1`), then `build_widget.py`. About 3 h on 4 cores; set `NPROC` to use more. `security_ramp_examples.py` draws the figure above.
+`viz_grid.py`, then `VIZ_FULL_DEPLOY=public,capAC viz_mc.py` with weights theft off and on (`USCHINA_THEFT=1`), then `build_widget.py`. About 3.5 h on 4 cores; set `NPROC` to use more. `viz_mc.py` writes one file per world into a scratch folder (an interrupted run resumes) and merges them into `viz_mc.npz` / `viz_mc_theft.npz`: every world's monthly capability and lead for every setting (not in the repository; about 0.5 GB each). `security_ramp_examples.py` draws the figure above.

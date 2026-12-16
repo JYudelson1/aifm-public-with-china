@@ -181,3 +181,23 @@ def lead_months(o, which='E_held', at=None):
         else:
             j = np.searchsorted(Ec[:i + 1], o['E_us'][i]); res.append(-(t[i] - t[j]) * 12)
     return np.array(res)
+
+
+def lead_forward(o, at, which='E_held', t_cens=None):
+    """US lead in calendar months, forward-looking: how long until China reaches the level the US has at that date
+    (the same definition as the lag at a milestone). Negative = China ahead: how long ago China reached the US's current level.
+    np.inf where China has not reached it when the run ends at t_cens (the 2040 horizon); np.nan where the run stopped earlier
+    (both sides far past ASI) before China got there, or for dates after the run stopped."""
+    t = o['t']; Eu = np.maximum.accumulate(o['E_us']); Ec = np.maximum.accumulate(o[which])
+    res = np.full(len(at), np.nan)
+    for k, g in enumerate(at):
+        if g > t[-1] + 1e-9 or g < t[0] - 1e-9:
+            continue
+        u = float(np.interp(g, t, Eu)); c = float(np.interp(g, t, Ec))
+        j = int(np.searchsorted(Ec, u))
+        if j >= len(t):
+            if t_cens is not None and t[-1] >= t_cens - 1e-6: res[k] = np.inf
+            continue
+        tau = t[0] if j == 0 else t[j - 1] + (u - Ec[j - 1]) / max(Ec[j] - Ec[j - 1], 1e-12) * (t[j] - t[j - 1])
+        res[k] = (tau - g) * 12 if c > u + 1e-12 else max(0.0, (tau - g) * 12)
+    return res
