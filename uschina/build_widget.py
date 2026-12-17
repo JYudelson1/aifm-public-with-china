@@ -31,7 +31,8 @@ CUT_SHOW = os.environ.get('CUT_SHOW', 'cutoff')   # which 'China cut off' varian
 axes['harden'] = [h for h in axes['harden'] if h != 'cutoff'] + ['cutoff']
 MC_F, MCT_F, WDIR = os.environ.get('VIZ_MC', 'viz_mc.npz'), os.environ.get('VIZ_MC_THEFT', 'viz_mc_theft.npz'), os.environ.get('WIDGET_DIR', 'widget')
 if os.path.exists(MC_F):
-    Z = np.load(MC_F); WI = [int(x) for x in Z['world']]; N = len(WI)
+    _ld = lambda f: {k: v for k, v in np.load(f).items()}   # read each array once (the file is compressed)
+    Z = _ld(MC_F); WI = [int(x) for x in Z['world']]; N = len(WI)
     _S3all = [x for x in json.load(open('mc3.json'))['samples'] if 'err' not in x]
     S3 = [_S3all[j] for j in WI]
     assert [x['i'] for x in S3] == [int(x) for x in Z['i']]
@@ -53,7 +54,12 @@ if os.path.exists(MC_F):
         a = Zs[k][:, ci, ::3].astype(float); a = np.where(a == -32768, np.inf, a / 1000)
         return np.minimum(a, CAPR[:, None])
     def leadq(Zs, ci):
-        a = Zs['lf'][:, ci, ::3].astype(float); assert (a != -32768).all()
+        """Quarterly forward lead, every world at every date. Past the display ceiling (US beyond ASI + 2 OOM) the model is out of
+        range, so the world's last lead before that is held."""
+        a = Zs['lf'][:, ci].astype(float); assert (a != -32768).all()
+        cu = Zs['cu'][:, ci]; past = (cu == -32768) | (cu / 1000 >= CAPR[:, None]); past[:, 0] = False
+        idx = np.where(past, -1, np.arange(a.shape[1])[None, :]); np.maximum.accumulate(idx, axis=1, out=idx)
+        a = np.take_along_axis(a, idx, axis=1)[:, ::3]
         return np.where(a == int(Zs['lf_cens']), CENS, np.clip(a / 10, -LMAX, LMAX))
     rng = np.random.default_rng(5); pick = rng.permutation(N)[:12]
     # Per-world ECI conversion. The AIFM's ECI is linear in progress (ac_anchor.fit_eci_trend): ECI = k + ppp * (E - E_TED).
@@ -82,7 +88,7 @@ if os.path.exists(MC_F):
             combos[str(cb) + suffix] = ent
     build_combos(Z)
     if os.path.exists(MCT_F):   # every security level that was run gets a theft-on twin
-        Zt = np.load(MCT_F); assert list(Zt['world']) == list(Z['world'])
+        Zt = _ld(MCT_F); assert list(Zt['world']) == list(Z['world'])
         build_combos(Zt, '|theft')
     # ---- per-world attributes so the spread view can filter worlds by setting (bands computed in the page)
     attr = dict(speed=[x['ted'] for x in S3], f=[x['leak']['algo_frac'] for x in S3],
